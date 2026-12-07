@@ -20,3 +20,8 @@ Thumbs.db
 dist/
 coverage/
 .eslintcache
+
+# Archivos subidos (evidencia, avatares, PDFs): viven en el volumen, no en git
+SICEN-back/storage/*
+!SICEN-back/storage/.gitkeep
+SICEN-back/test-uploads/
