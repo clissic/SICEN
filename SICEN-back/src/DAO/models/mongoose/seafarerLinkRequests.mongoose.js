@@ -56,6 +56,9 @@ const schema = new Schema(
           originalName: { type: String, default: "", trim: true },
           mimeType: { type: String, default: "", trim: true },
           size: { type: Number, default: 0 },
+          sha256: { type: String, default: "", trim: true },
+          uploadedBy: { type: String, default: "", trim: true },
+          uploadedAt: { type: Date, default: null },
         },
         { _id: false }
       ),

@@ -6,6 +6,7 @@ import {
   ensureSeafarerLinkIdentityDirSync,
   SEAFARER_LINK_IDENTITY_DIR,
 } from "../utils/seafarerLinkIdentityFiles.js";
+import { attachEvidenceOrRespond } from "../utils/evidenceHash.js";
 import { validateFileType } from "../utils/fileValidation.js";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -96,6 +97,10 @@ export function uploadSeafarerLinkIdentityRequired(req, res, next) {
         ok: false,
         msg: "El archivo debe ser una imagen (JPG, PNG, WEBP) o PDF válido.",
       });
+    }
+
+    if (!(await attachEvidenceOrRespond([req.file], req.user?.email, res))) {
+      return undefined;
     }
 
     return next();

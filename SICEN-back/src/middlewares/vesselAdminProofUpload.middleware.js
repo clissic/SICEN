@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import path from "path";
 import multer from "multer";
+import { attachEvidenceOrRespond } from "../utils/evidenceHash.js";
 import {
   ensureVesselAdminProofDirSync,
   VESSEL_ADMIN_PROOF_DIR,
@@ -72,13 +73,16 @@ function mapMulterErrorToJson(err, res) {
 }
 
 export function uploadVesselAdminProofRequired(req, res, next) {
-  upload.single(FIELD_NAME)(req, res, (err) => {
+  upload.single(FIELD_NAME)(req, res, async (err) => {
     if (err) return mapMulterErrorToJson(err, res);
     if (!req.file) {
       return res.status(400).json({
         ok: false,
         msg: "Adjunte el documento de propiedad, matrícula a su nombre o carta poder.",
       });
+    }
+    if (!(await attachEvidenceOrRespond([req.file], req.user?.email, res))) {
+      return undefined;
     }
     return next();
   });
