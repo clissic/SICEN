@@ -85,10 +85,13 @@ Reemplazar o retirar una prueba/PDF **no** borra el archivo: queda como
 versión previa (`*.prev-...`) en `fine_proves_previous` /
 `inspectionPDFPrevious`. Ver skill `custody-chain-pattern`.
 
+## Datos de origen
+
+AIS crudo, providers y simulaciones: skill `origin-data-retention`.
+
 ## Pendiente (PRs siguientes)
 
-Almacenamiento S3, paquete exportable, y retención de datos de origen
-(AIS crudo, Skylight, GFW, simulaciones).
+Archivos en bucket S3 privado cifrado (PR 4) y paquete exportable (PR 5).
 
 ## Ejemplos vivos
 

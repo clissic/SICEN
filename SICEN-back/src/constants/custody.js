@@ -12,6 +12,8 @@ export const CUSTODY_ACTIONS = Object.freeze([
   "approve",
   "cancel",
   "reject",
+  "pin",
+  "unpin",
 ]);
 
 export const CUSTODY_ENTITY_TYPES = Object.freeze([
@@ -22,4 +24,9 @@ export const CUSTODY_ENTITY_TYPES = Object.freeze([
   "seafarerLinkRequest",
   "vesselAdminRequest",
   "evidenceFile",
+  "aisRawMessage",
+  "aisSignalGap",
+  "providerResponse",
+  "simulationRun",
+  "originPin",
 ]);

@@ -36,6 +36,8 @@ export const hcController = {
     try {
       const out = enqueueHcSimulation(req.body ?? {}, {
         userId: req.user?._id ? String(req.user._id) : null,
+        userEmail: req.user?.email || "",
+        userRole: req.user?.role || "",
       });
       return res.status(202).json({ ok: true, ...out });
     } catch (e) {

@@ -1,6 +1,7 @@
 import dgram from "node:dgram";
 import env from "../config/env.config.js";
 import { logger } from "../utils/logger.js";
+import { enqueueAisRawMessage } from "./originDataWriter.service.js";
 
 /**
  * Receptor UDP para mensajes NMEA AIS (!AIVDM / !AIVDO).
@@ -395,8 +396,12 @@ export function startNmeaReceiver() {
       if (!line.trim()) continue;
       metrics.received++;
       const vessel = parseNmeaLine(line, { source: src });
+      enqueueAisRawMessage({
+        source: "nmea-udp",
+        raw: line,
+        mmsi: vessel?.mmsi || "",
+      });
       if (vessel && vessel.mmsi) {
-        // Importar dinámicamente para evitar ciclos
         const { upsertVesselFromNmea } = await import(
           "./aisBridge.service.js"
         );

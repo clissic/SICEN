@@ -25,10 +25,12 @@ No hay endpoints ni hooks de update/delete sobre el log.
 Usar `recordCustodyFromReq(req, partial)` o `recordCustody(...)`.
 
 Acciones: `upload`, `view`, `download`, `create`, `edit`, `replace`,
-`remove`, `void`, `approve`, `cancel`, `reject`.
+`remove`, `void`, `approve`, `cancel`, `reject`, `pin`, `unpin`.
 
 Entidades: `carFine`, `shipFine`, `personalFine`, `vesselInspection`,
-`seafarerLinkRequest`, `vesselAdminRequest`, `evidenceFile`.
+`seafarerLinkRequest`, `vesselAdminRequest`, `evidenceFile`,
+`aisRawMessage`, `aisSignalGap`, `providerResponse`, `simulationRun`,
+`originPin`.
 
 Campos: actor (email/rol/id), acción, entidad, fecha UTC del servidor, IP,
 user-agent, `beforeHash`/`afterHash` y `evidenceUrl` cuando aplique.

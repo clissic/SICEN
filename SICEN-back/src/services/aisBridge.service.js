@@ -13,6 +13,7 @@ import {
   isSkylightConfigured,
   searchSkylightLastKnownPositions,
 } from "./skylightProxy.service.js";
+import { enqueueAisRawMessage } from "./originDataWriter.service.js";
 
 /** TTL de posiciones sin actualizar (ms). */
 const VESSEL_TTL_MS = 30 * 60 * 1000;
@@ -234,10 +235,23 @@ function applyPosition(type, msg, meta, mmsi) {
   if (vessel) broadcast("update", vessel);
 }
 
+function extractAisstreamMessageTime(meta) {
+  const raw =
+    meta?.time_utc ||
+    meta?.Time_UTC ||
+    meta?.timeUtc ||
+    meta?.timestamp ||
+    null;
+  if (!raw) return null;
+  const d = new Date(raw);
+  return Number.isFinite(d.getTime()) ? d : null;
+}
+
 function handleUpstreamMessage(raw) {
+  const rawText = raw?.toString?.() ?? String(raw ?? "");
   let msg;
   try {
-    msg = JSON.parse(raw.toString());
+    msg = JSON.parse(rawText);
   } catch {
     return;
   }
@@ -265,6 +279,13 @@ function handleUpstreamMessage(raw) {
   const meta = msg?.MetaData || {};
   const mmsi = meta.MMSI ?? meta.mmsi;
   if (mmsi == null) return;
+
+  enqueueAisRawMessage({
+    source: "aisstream",
+    raw: rawText,
+    mmsi,
+    messageTime: extractAisstreamMessageTime(meta),
+  });
 
   if (POSITION_TYPES.has(type)) {
     applyPosition(type, msg, meta, mmsi);

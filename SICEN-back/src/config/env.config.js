@@ -196,4 +196,31 @@ export default {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),
+  originDataEnabled: !/^(0|false|no)$/i.test(
+    String(process.env.ORIGIN_DATA_ENABLED || "true").trim()
+  ),
+  originBatchSize: Math.min(
+    Math.max(1, Number(process.env.ORIGIN_BATCH_SIZE) || 50),
+    500
+  ),
+  originFlushMs: Math.min(
+    Math.max(100, Number(process.env.ORIGIN_FLUSH_MS) || 2000),
+    60_000
+  ),
+  aisRawTtlDays: Math.min(
+    Math.max(1, Number(process.env.AIS_RAW_TTL_DAYS) || 7),
+    365
+  ),
+  providerResponseTtlDays: Math.min(
+    Math.max(1, Number(process.env.PROVIDER_RESPONSE_TTL_DAYS) || 30),
+    365
+  ),
+  simulationRunTtlDays: Math.min(
+    Math.max(1, Number(process.env.SIMULATION_RUN_TTL_DAYS) || 90),
+    730
+  ),
+  aisSignalGapMinutes: Math.min(
+    Math.max(1, Number(process.env.AIS_SIGNAL_GAP_MINUTES) || 15),
+    24 * 60
+  ),
 };

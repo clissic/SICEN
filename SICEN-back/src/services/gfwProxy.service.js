@@ -1,5 +1,6 @@
 import env from "../config/env.config.js";
 import { logger } from "../utils/logger.js";
+import { enqueueProviderResponse } from "./originDataWriter.service.js";
 
 const GFW_BASE = "https://gateway.api.globalfishingwatch.org/v3";
 const IDENTITY_DATASET = "public-global-vessel-identity:latest";
@@ -282,7 +283,21 @@ export async function getGfwVesselIdentity(mmsi) {
   }
 
   clearAuthCooldown();
-  const data = await res.json();
+  const text = await res.text();
+  let data = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    throw httpError("Respuesta inválida de GFW.", 502);
+  }
+  enqueueProviderResponse({
+    provider: "gfw",
+    endpoint: `GET ${url.pathname}${url.search}`,
+    params: { query: mmsiStr, limit: "10", datasets: IDENTITY_DATASET },
+    raw: text,
+    linkedKind: "gfwIdentity",
+    linkedId: mmsiStr,
+  });
   const entries = Array.isArray(data?.entries) ? data.entries : [];
 
   let best = {
@@ -446,7 +461,20 @@ async function gfwFetch(path, { method = "GET", body } = {}) {
     );
   }
   clearAuthCooldown();
-  return res.json();
+  const text = await res.text();
+  enqueueProviderResponse({
+    provider: "gfw",
+    endpoint: `${method} ${path}`,
+    params: body && typeof body === "object" ? body : {},
+    raw: text,
+    linkedKind: "gfwFetch",
+    linkedId: String(path || "").slice(0, 120),
+  });
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    throw httpError("Respuesta inválida de GFW.", 502);
+  }
 }
 
 /**
