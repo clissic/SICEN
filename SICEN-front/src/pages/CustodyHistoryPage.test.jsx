@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../api/client.js", () => ({
   custodyEntityHistory: vi.fn(),
   custodyVerifyChain: vi.fn(),
+  evidencePackageGenerate: vi.fn(),
+  evidencePackageDownload: vi.fn(),
+  evidencePackageVerify: vi.fn(),
 }));
 
 vi.mock("../components/Layout.jsx", () => ({

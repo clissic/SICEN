@@ -41,6 +41,7 @@ description: >-
 - ❌ Servir el bucket en público o con ACL abierta
 - ❌ Confiar en el MIME del cliente sin magic bytes
 
-## Pendiente
+## Paquete exportable
 
-Paquete exportable de evidencia / causa (PR 5).
+Skill `evidence-package-pattern` (el ZIP puede vivir en el mismo driver
+local/S3 bajo el propósito `evidencePackages`).

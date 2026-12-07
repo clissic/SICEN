@@ -15,6 +15,7 @@ export const CUSTODY_ACTIONS = Object.freeze([
   "pin",
   "unpin",
   "migrate",
+  "export",
 ]);
 
 export const CUSTODY_ENTITY_TYPES = Object.freeze([
@@ -31,4 +32,5 @@ export const CUSTODY_ENTITY_TYPES = Object.freeze([
   "simulationRun",
   "originPin",
   "storedFile",
+  "evidencePackage",
 ]);

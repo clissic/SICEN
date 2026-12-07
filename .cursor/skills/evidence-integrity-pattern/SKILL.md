@@ -93,9 +93,10 @@ AIS crudo, providers y simulaciones: skill `origin-data-retention`.
 
 Driver `local` | `s3`: skill `evidence-s3-storage`. Default local; S3/compatible con URLs firmadas, SSE configurable y migración dry-run.
 
-## Pendiente (PR siguiente)
+## Paquete exportable
 
-Paquete exportable de evidencia / causa (PR 5).
+Skill `evidence-package-pattern` (ZIP firmado Ed25519, informe HTML,
+verificación).
 
 ## Ejemplos vivos
 

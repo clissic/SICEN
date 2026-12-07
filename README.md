@@ -285,6 +285,16 @@ Con **`STORAGE_DRIVER=s3`** el back usa `@aws-sdk/client-s3` + `@aws-sdk/s3-requ
 
 Para el perfil demo (con `mongo` local), activá el servicio con `--profile demo`. En producción, comentá la línea `depends_on` en el servicio `back` si no usás el contenedor `mongo`.
 
+### Paquete exportable de evidencia (causa / sumario)
+
+Admin / superAdmin puede generar desde **Usuarios → Custodia** un ZIP firmado de un caso (`carFine` / `shipFine` / `personalFine` / `vesselInspection`):
+
+- Contenido: `manifest.json`, `report.html` (metodología en español), archivos de evidencia, `custody/chain.json`, datos de origen fijados, `SHA256SUMS`, `SIGNATURE.json` (Ed25519) y `publickey.pem`.
+- Firma: `node:crypto` Ed25519. Algoritmo y `EVIDENCE_PACKAGE_KEY_VERSION` por config; la clave privada solo por env (`EVIDENCE_PACKAGE_PRIVATE_KEY`, validada con Zod). **ML-DSA (FIPS 204) queda pendiente** hasta soporte mantenido en Node.
+- Descarga autenticada (`GET /api/evidence-packages/:id/download`) o URL firmada S3 (10–15 min). Nunca link público permanente. La generación se registra en la cadena de custodia (`export`) y tiene rate limit.
+- Verificación manual: `cd SICEN-back && npm run verify:evidence-package -- /ruta/paquete.zip` (o el botón «Verificar ZIP» en la UI). Debe fallar si se altera un byte.
+- Deps nuevas justificadas: `archiver` (ZIP stream/compresión) y `zod` (validación de PEM/params de ruta). Skill: `evidence-package-pattern`.
+
 ## Desarrollo
 
 ### Una sola URL (API + SPA compilada)
@@ -541,6 +551,10 @@ Para mantener consistencia entre módulos, el repo guarda guías reutilizables e
 |-------|-------|
 | `delete-flow-pattern` | Confirmación y feedback de eliminaciones vía `confirmDelete`, `notifyDeleteSuccess` y `notifyDeleteError` (`SICEN-front/src/utils/confirmDelete.js`). Reglas de copy, layout de botones, manejo de errores `{ ok, msg }` y listado de páginas que ya siguen el patrón (incluye `VoidInspectionPage`). |
 | `evidence-integrity-pattern` | Huella SHA-256 de uploads de evidencia, anulación con motivo en lugar de borrado, fecha UTC de multas y backfill idempotente (`evidenceHash.js`, `voidRecord.js`, `VoidReasonModal`). |
+| `custody-chain-pattern` | Cadena de custodia append-only (`CustodyAuditLog`, hash encadenado, `/usuarios/custodia`). |
+| `origin-data-retention` | AIS crudo, providers y simulaciones con TTL y fijación a causa. |
+| `evidence-s3-storage` | Driver local/S3, URLs firmadas, SSE y migración dry-run. |
+| `evidence-package-pattern` | ZIP exportable de evidencia (manifest, informe HTML, SHA256SUMS, firma Ed25519, verificación, UI en custodia). |
 | `iframe-modal-pattern` | Embebido de sitios externos con el componente `IframeModal` (loading, cierre por `Escape`, soporte de logo invertido en dark mode). Documenta el fallback de enlace en nueva pestaña cuando el sitio rechaza el iframe (caso CIALA). |
 | `inspection-active-year` | Ejercicio anual persistente en `localStorage` para Inspecciones más el resto del módulo: API de `inspectionExercise.js`, normalización de prioridades CIALA, convención **"Ingreso vs Inspección"**, dos pasos del flujo (registrar ingreso → completar diligencia), atribución de stats `byInspector` por el array `inspectors` (sin fallback a `createdBy`), filtros del endpoint paginado (`mine`, `inspectorEmail`, `inspectionDate`, `includePlaceholders`) y manejo de fechas en **UTC midnight**. |
 | `backend-crud-module` | Patrón estándar para nuevos módulos CRUD del backend (Mongoose model → service → controller → router → cliente API). Convenciones: respuestas `{ ok, msg, ... }`, errores vía `httpError`/`handleError`, `metadata.createdBy/lastModifiedBy`, paginación con `mongoose-paginate-v2`, guards (`guarded` / `adminGuarded`). Ejemplo vivo: `vesselInspections`. |

@@ -57,6 +57,7 @@ import { borderPatrolTypesRouter } from "./routes/borderPatrolTypes.router.js";
 import { filesRouter } from "./routes/files.router.js";
 import { custodyRouter } from "./routes/custody.router.js";
 import { originDataRouter } from "./routes/originData.router.js";
+import { evidencePackagesRouter } from "./routes/evidencePackages.router.js";
 import { warmAisBridge } from "./services/aisBridge.service.js";
 import { startNmeaReceiver } from "./services/aisNmeaReceiver.service.js";
 import {
@@ -188,6 +189,7 @@ app.use("/api/borderPatrolTypes", borderPatrolTypesRouter);
 app.use("/api/files", filesRouter);
 app.use("/api/custody", custodyRouter);
 app.use("/api/originData", originDataRouter);
+app.use("/api/evidence-packages", evidencePackagesRouter);
 
 warmAisBridge();
 startNmeaReceiver();
