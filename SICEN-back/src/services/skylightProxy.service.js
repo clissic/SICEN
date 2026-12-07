@@ -1,6 +1,7 @@
 import env from "../config/env.config.js";
 import { logger } from "../utils/logger.js";
 import { searchFiuIuuEventsForVessel } from "./fiuIuuProxy.service.js";
+import { enqueueProviderResponse } from "./originDataWriter.service.js";
 
 const GRAPHQL_URL = "https://api.skylight.earth/graphql";
 
@@ -278,6 +279,18 @@ async function skylightGraphql(query, variables) {
     logger.warning(`Skylight GraphQL errors: ${msg}`);
     throw httpError(msg || "Error en la consulta a Skylight.", 502);
   }
+
+  const operation =
+    String(query || "")
+      .match(/\b(query|mutation)\s+([A-Za-z0-9_]+)/)?.[2] || "graphql";
+  enqueueProviderResponse({
+    provider: "skylight",
+    endpoint: `POST ${GRAPHQL_URL}#${operation}`,
+    params: { operation, variables: variables || {} },
+    raw: text,
+    linkedKind: "skylightGraphql",
+    linkedId: operation,
+  });
 
   return body.data;
 }

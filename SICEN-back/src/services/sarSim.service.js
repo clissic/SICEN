@@ -1,6 +1,8 @@
 import { randomUUID } from "crypto";
 import env from "../config/env.config.js";
 import { logger } from "../utils/logger.js";
+import { enqueueSimulationRun } from "./originDataWriter.service.js";
+import { recordCustody } from "../utils/custodyAudit.js";
 
 const JOB_TTL_MS = 60 * 60 * 1000;
 const MAX_JOBS = 100;
@@ -262,11 +264,13 @@ export function enqueueSarSimulation(body, meta = {}) {
           meta: result.meta || null,
         };
         current.updatedAt = Date.now();
+        persistSarRun(current, meta);
       } catch (e) {
         current.status = "error";
         current.error = e.message || String(e);
         current.updatedAt = Date.now();
         logger.warning(`SAR sim job ${id}: ${current.error}`);
+        persistSarRun(current, meta);
       }
     })();
   });
@@ -287,4 +291,37 @@ export function getSarJob(jobId) {
     error: job.error,
     result: job.status === "done" ? job.result : null,
   };
+}
+
+function persistSarRun(job, meta = {}) {
+  const resultMeta = job.result?.meta || {};
+  enqueueSimulationRun({
+    kind: "sar",
+    jobId: job.id,
+    input: job.input,
+    result: job.status === "done" ? job.result : null,
+    simulatorVersion: String(resultMeta.version || resultMeta.appVersion || ""),
+    engine: String(resultMeta.engine || ""),
+    seed: resultMeta.seed ?? job.input?.seed ?? null,
+    forcing:
+      resultMeta.forcing ||
+      (job.input?.constantForcing != null
+        ? { constantForcing: job.input.constantForcing }
+        : null),
+    requestedBy: String(meta.userEmail || meta.email || ""),
+    requestedByUserId: String(meta.userId || job.userId || ""),
+    status: job.status === "error" ? "error" : "done",
+    error: job.error || "",
+    createdAt: new Date(job.createdAt),
+    completedAt: new Date(job.updatedAt),
+  });
+  recordCustody({
+    action: "create",
+    entityType: "simulationRun",
+    entityId: job.id,
+    afterHash: "",
+    actorEmail: String(meta.userEmail || meta.email || ""),
+    actorRole: String(meta.userRole || meta.role || ""),
+    actorUserId: String(meta.userId || job.userId || ""),
+  });
 }

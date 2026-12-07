@@ -904,6 +904,30 @@ export function custodyVerifyChain() {
   return apiFetch("/api/custody/verify");
 }
 
+export function originDataAisByMmsi(params = {}) {
+  const q = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
+    q.set(key, String(value));
+  }
+  const query = q.toString();
+  return apiFetch(`/api/originData/ais${query ? `?${query}` : ""}`);
+}
+
+export function originDataPin(body) {
+  return apiFetch("/api/originData/pin", {
+    method: "POST",
+    body: JSON.stringify(body || {}),
+  });
+}
+
+export function originDataUnpin(body) {
+  return apiFetch("/api/originData/unpin", {
+    method: "POST",
+    body: JSON.stringify(body || {}),
+  });
+}
+
 /* ============================== Multas de buques ============================== */
 
 export function shipFinesPaginated(params) {
