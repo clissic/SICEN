@@ -6,6 +6,8 @@ description: Persistencia de datos de origen en SICEN (AIS crudo NMEA/AISStream,
 # Datos de origen (UNODC fig. 2 / pp. 48-49, 76)
 
 La prueba se apoya en el dato crudo, no solo en lo dibujado en el mapa.
+Doc de producto: `docs/dominio-maritimo-y-evidencia-digital.md`
+(MDA Cat. 1 vs Cat. 2; TTL y fijación a caso).
 
 ## Piezas
 

@@ -33,6 +33,8 @@ Entidades: `carFine`, `shipFine`, `personalFine`, `vesselInspection`,
 `aisRawMessage`, `aisSignalGap`, `providerResponse`, `simulationRun`,
 `originPin`, `storedFile`, `evidencePackage`.
 
+Doc de producto (MDA / UNODC): `docs/dominio-maritimo-y-evidencia-digital.md`.
+
 Campos: actor (email/rol/id), acción, entidad, fecha UTC del servidor, IP,
 user-agent, `beforeHash`/`afterHash` y `evidenceUrl` cuando aplique.
 **Nunca** bodies, contraseñas, tokens ni datos sensibles.

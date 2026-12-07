@@ -2,6 +2,8 @@
 
 Este módulo permite a la Prefectura del Puerto de Montevideo ejecutar su propio receptor AIS utilizando [AIS-catcher](https://github.com/jvde-github/AIS-catcher) con un dongle RTL-SDR y una antena VHF.
 
+Las líneas NMEA (`!AIVDM` / `!AIVDO`) llegan por UDP al backend (`AIS_NMEA_UDP_*`). Además de alimentar El Centinela en vivo, el back puede **persistir el AIS crudo** (hash SHA-256, TTL, fijación a causa) como dato de origen para evidencia digital — ver [`docs/dominio-maritimo-y-evidencia-digital.md`](../docs/dominio-maritimo-y-evidencia-digital.md) (manual UNODC Annex D, 2026) y el skill `origin-data-retention`.
+
 ## Hardware Requerido
 
 ### Lista de Componentes

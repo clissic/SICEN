@@ -1,0 +1,186 @@
+# Dominio marítimo y evidencia digital en SICEN
+
+Documento de referencia del monorepo SICEN (El Centinela, Prefectura Nacional Naval) sobre cómo la plataforma sostiene **conocimiento del dominio marítimo (MDA)** y **evidencia digital** alineada al manual de la UNODC.
+
+## Fuente citada
+
+- **Título:** *Maritime Domain Awareness and Digital Evidence: Navigating Admissibility in Court and Human Rights Implications*
+- **Organismo:** United Nations Office on Drugs and Crime (UNODC), Global Maritime Crime Programme (GMCP) / Border Management Branch
+- **Anexo:** Annex D (Manual)
+- **Año:** 2026
+- **PDF oficial:** [AnnexD_MANUAL_MARITIME_DOMAIN_AWARENESS_AND_DIGITAL_EVIDENCE.pdf](https://www.unodc.org/documents/Maritime_crime/AnnexD_MANUAL_MARITIME_DOMAIN_AWARENESS_AND_DIGITAL_EVIDENCE.pdf) (dominio `unodc.org`, verificado)
+- **Índice de anexos:** [Publications & Resources — Maritime Crime](https://www.unodc.org/unodc/en/piracy/resources_Template.html)
+
+Las citas de página de este documento se refieren a la numeración impresa del PDF oficial.
+
+---
+
+## 1. Qué es el MDA y cómo lo cubre SICEN
+
+El **Maritime Domain Awareness (MDA)** es el conocimiento situacional del dominio marítimo: saber qué ocurre en el mar (quién navega, dónde, con qué patrón de conducta) a partir de sensores, fusiones de datos y análisis. El manual UNODC trata ese conocimiento no solo como herramienta operativa, sino también como posible **evidencia digital** en causas y sumarios.
+
+### Categoría 1 — «saber a distancia» (*remote awareness*, p. 41)
+
+El manual define la **Categoría 1** como datos generados por medios electrónicos remotos (AIS, VMS, radar costero, sensores satelitales, etc.) usados **solo** para detectar o monitorear actividad sospechosa y, si corresponde, disparar acciones de seguimiento (p. ej. despachar un medio). En esta categoría el material **no** se ofrece en un proceso adjudicativo para probar un hecho o un elemento de la infracción; es *cueing* / dato operativo, no prueba.
+
+En SICEN, El Centinela (`/centinela`) cubre ese rol operativo:
+
+| Capacidad | Rol MDA (Cat. 1) | Dónde vive |
+|-----------|------------------|-----------|
+| AIS en vivo (AISStream) + receptor NMEA propio | Posición / identidad de buques | `SICEN-back` bridge AIS, `SICEN-ais-receiver` |
+| Skylight / GFW / FIU IUU | Detecciones y eventos IUU | Proxies `/api/skylight`, `/api/gfw`, `/api/fiuIuu` |
+| Límites marítimos, batimetría, viento/corrientes/olas | Contexto espacial y ambiental | Capas del mapa + proxies |
+| Patrullas de frontera | Planificación operativa (no es evidencia de causa) | Módulo EMPRE / unidades |
+| Posicionamiento SICEN (GPS deportivo) | Seguimiento operativo de despachos | `docs/seguimiento-gps-movimientos-deportivos.md` |
+
+### Categoría 2 — «probar a distancia» (*remote proof*, p. 42)
+
+La **Categoría 2** usa el **mismo tipo** de datos remotos que la Categoría 1, pero con la intención de presentarlos en un procedimiento para **probar** ubicación, conducta sospechosa (p. ej. patrones compatibles con pesca IUU), rendezvous, duración, etc. El manual enfatiza que, al pasar de detección a prueba, la admisibilidad exige fiabilidad técnica **y** legalidad de la recolección (también análisis de derechos humanos en la Parte IV del manual).
+
+SICEN habilita el pasaje Cat. 1 → Cat. 2 cuando un admin:
+
+1. **Persiste datos de origen** (AIS crudo, respuestas de proveedores, corridas de simulación) con hash.
+2. **Fija** esos datos a un caso (pin) para que el TTL no los borre.
+3. Conserva **integridad** y **cadena de custodia** de archivos y accesos.
+4. Genera un **paquete ZIP firmado** presentable en sumario o causa.
+
+Las simulaciones HC/SAR (`SICEN-sim`) son **estimaciones / modelos**, no observación directa. En un testimonio técnico hay que declararlas como tales (ver § 5).
+
+---
+
+## 2. Requisitos de evidencia digital y cómo los cubre SICEN
+
+El manual resume la autenticidad en tres pilares interrelacionados: **integridad**, **confiabilidad** y **atribución** (pp. 51–55). La cadena de custodia y los hash aparecen en pp. 51–52; el testimonio pericial / técnico, en pp. 53 y 64.
+
+### Integridad y cadena de custodia (pp. 51–52)
+
+El manual exige demostrar que el material es lo que dice ser y que no fue alterado; para evidencia digital recomienda medios técnicos (p. ej. valores hash) y un registro de quién tuvo el control. SICEN:
+
+- Calcula **SHA-256** de cada archivo de evidencia al subir (`evidenceHash.js`).
+- **No borra** multas ni inspecciones: las **anula** con motivo, autor y fecha UTC (`voidRecord.js`).
+- Versiona reemplazos de pruebas/PDF como `*.prev-...` (`fine_proves_previous` / `inspectionPDFPrevious`).
+- Mantiene un **audit log append-only** encadenado (`prevEntryHash` → `entryHash`) en `custodyAuditLogs`.
+- Firma el paquete exportable con **Ed25519** sobre `SHA256SUMS`.
+
+### Confiabilidad y testimonio pericial (pp. 53 y 64)
+
+La confiabilidad implica que la teoría e instrumento subyacentes son válidos y que se usaron correctamente. Para evidencia remota de Categoría 2, el manual (p. 64) describe un marco de apoyo testimonial: (1) el **operador** del sistema (qué se vio, cuándo, cómo se capturó) y (2) un **experto** sobre el sistema (hardware/software) para autenticidad y fiabilidad.
+
+SICEN aporta artefactos para ese relato técnico (`report.html` del paquete, hashes, cadena de custodia, datos de origen crudos, versión/commit del simulador en corridas), pero **no sustituye** al testigo ni valida por sí solo la ciencia subyacente de un proveedor externo (Skylight, GFW, etc.).
+
+### Atribución (p. 55)
+
+Hay que vincular la evidencia a la parte o al hecho relevante (p. ej. que un MMSI / OMI corresponde al buque del caso). SICEN guarda MMSI, fuente, hashes y metadatos de actor (email/rol) en custodia y en datos de origen; la atribución jurídica final (¿era ese buque? ¿quién operaba?) sigue siendo del sumario / pericia, no del software.
+
+---
+
+## 3. Tabla de mapeo: manual → SICEN → limitaciones
+
+| Requisito del manual (Annex D, 2026) | Implementación en SICEN | Archivos / endpoints | PR | Limitaciones / pendiente |
+|--------------------------------------|-------------------------|----------------------|----|---------------------------|
+| Integridad de archivos digitales (hash) (pp. 51–52) | SHA-256 al upload; verificación contra disco/S3 | `SICEN-back/src/utils/evidenceHash.js`; campos `fine_proves_evidence[]`, `inspectionPDFEvidence` | [#26](https://github.com/clissic/SICEN/pull/26) | Registros *backfill* llevan `origin: "backfill"` y `uploadedBy` vacío (no se reconstruye la subida original). |
+| No destruir evidencia / conservación | Anulación con `voidedAt` / `voidedBy` / `voidReason`; listados excluyen anuladas | `utils/voidRecord.js`; `POST .../void/...`; UI `/anular` | [#26](https://github.com/clissic/SICEN/pull/26) | Patrullas y usuarios **no** son evidencia: siguen con flujos de borrado/gestión propios. |
+| Cadena de custodia (pp. 51–52) | Log append-only encadenado; sin update/delete | `utils/custodyAudit.js`; `GET /api/custody/entity/:type/:id`; `GET /api/custody/verify`; UI `/usuarios/custodia` | [#27](https://github.com/clissic/SICEN/pull/27) | Solo **admin** / **superAdmin** leen el historial. |
+| Versionado ante edición | Archivo previo archivado como `.prev-...` | `utils/fineProveVersioning.js`; `archiveStoredInspectionPdf` | [#27](https://github.com/clissic/SICEN/pull/27) | Avatares y otros no-evidencia pueden seguir el flujo de borrado de archivo. |
+| Datos de origen / crudos (fig. 2; contexto pp. 48–49, 76 en la serie del manual) | AIS NMEA/AISStream, providers, sims con hash + TTL + pin | `originDataWriter.service.js`; `/api/originData/*`; UI `/usuarios/datos-origen` | [#28](https://github.com/clissic/SICEN/pull/28) | TTL borra lo **no fijado** (defaults 7/30/90 días). Si Mongo falla al escribir, el bridge/proxy sigue (dato operativo sin persistir). |
+| Almacenamiento seguro | Driver `local` o S3/compatible privado, SSE, URL firmada | `STORAGE_DRIVER`; `services/storage/*`; `docker-compose.s3-example.yml` | [#29](https://github.com/clissic/SICEN/pull/29) | Default local. Versioning/Object Lock del bucket son ops de deploy, no código. |
+| Paquete presentable + firma digital (pp. 51–52) | ZIP: manifest, informe, custodia, origen fijado, `SHA256SUMS`, Ed25519 | `/api/evidence-packages`; `npm run verify:evidence-package`; UI en Custodia | [#30](https://github.com/clissic/SICEN/pull/30) | **ML-DSA (FIPS 204) pendiente** hasta soporte mantenido en Node. Sin clave PEM configurada no se genera el paquete. |
+| Confiabilidad / testimonio (pp. 53, 64) | `report.html` con metodología; hashes; inputs/versión de sims | `evidencePackageReport.js`; `simulationRuns` | [#28](https://github.com/clissic/SICEN/pull/28), [#30](https://github.com/clissic/SICEN/pull/30) | SICEN no emite dictamen pericial. Sims HC/SAR son **estimadas**, no observadas. Proveedores externos: confiabilidad del sistema tercero queda fuera del repo. |
+| Atribución (p. 55) | MMSI/OMI, actor de custodia, pin a caso | Modelos de origen + custodia + `case/case.json` del ZIP | [#27](https://github.com/clissic/SICEN/pull/27)–[#30](https://github.com/clissic/SICEN/pull/30) | No demuestra por sí solo identidad jurídica del operador del buque. |
+| Cat. 1 vs Cat. 2 (pp. 41–42) | Mapa operativo + fijación/exportación a causa | El Centinela + pin + paquete | Serie #26–#30 | Sin pin/export, el dato AIS sigue siendo operativo (Cat. 1) y puede expirar por TTL. |
+
+Skills de implementación: `evidence-integrity-pattern`, `custody-chain-pattern`, `origin-data-retention`, `evidence-s3-storage`, `evidence-package-pattern`.
+
+---
+
+## 4. Casos argentinos Bao Feng y Xinrun 579 (pp. 58–59)
+
+El manual incluye, como ejemplos de Categoría 2 en sede administrativa, la práctica argentina de vigilancia remota:
+
+- **Bao Feng** (p. 58): buque pesquero de bandera de Vanuatu detectado en enero de 2026 por el Sistema Guardacostas, con indicios de actividad de pesca en la ZEE argentina; el procedimiento se apoyó en evidencia electrónica integrada y análisis de conducta; tras notificación y ejercicio del derecho de defensa, se admitió la infracción y la autoridad pesquera nacional impuso y cobró una multa (el manual cita el monto en ARS y un equivalente aproximado en USD).
+- **Xinrun 579** (p. 59): el manual lo presenta como precedente de 2025 en la consolidación de esa práctica: alertas AIS compatibles con arrastre y confirmación de presencia con **imágenes de radar de apertura sintética (SAR)**; esos elementos sustentaron el procedimiento disciplinario y una multa administrativa.
+
+La lección del manual (p. 59) es que la evidencia remota de Categoría 2 puede ser **prueba operativa** suficiente para sancionar **sin control físico** del buque, y además puede alimentar la cooperación con Estado de bandera o de puerto. SICEN no reproduce esos expedientes: ofrece un stack técnico (integridad, custodia, origen, exportación firmada) para que Prefectura pueda sostener un relato similar en sumarios locales cuando corresponda.
+
+---
+
+## 5. Guía operativa: sumario o causa
+
+Flujo pensado para **admin** / **superAdmin** (las APIs de custodia, origen y paquetes usan `adminGuarded`).
+
+### 5.1 Fijar datos a un caso
+
+1. Identificar el MMSI (y, si hay, OMI) del buque del hecho en El Centinela.
+2. Abrir **Usuarios → Datos de origen** (`/usuarios/datos-origen`) o usar la API:
+   - `GET /api/originData/ais?mmsi=…&from=…&to=…`
+3. Verificar hashes de mensajes / huecos de señal (`ais_signal_gaps`).
+4. **Fijar** lo relevante al caso:
+   - `POST /api/originData/pin` (quita `expireAt`, marca `pinned: true`; queda en custodia como `pin` / `originPin`).
+5. Confirmar que la multa o inspección del caso ya tiene sus archivos con SHA-256 (si son pruebas de multa o PDF de inspección).
+
+Sin pin, el TTL puede borrar crudos (defaults: AIS 7 días, providers 30, simulaciones 90).
+
+### 5.2 Generar el paquete
+
+1. Ir a **Usuarios → Custodia** (`/usuarios/custodia`).
+2. Consultar el caso (`carFine` / `shipFine` / `personalFine` / `vesselInspection`).
+3. **Generar paquete de evidencia** (`EvidencePackageActions` → `POST /api/evidence-packages/:entityType/:entityId`).
+4. Descargar el ZIP (`GET /api/evidence-packages/:packageId/download`). Requiere `EVIDENCE_PACKAGE_PRIVATE_KEY` (PEM Ed25519) configurada.
+
+Contenido típico del ZIP:
+
+```
+manifest.json
+report.html
+SHA256SUMS
+SIGNATURE.json
+publickey.pem
+case/case.json
+custody/chain.json
+origin/*.json
+evidence/*
+```
+
+### 5.3 Verificar a mano
+
+1. Descomprimir sin alterar archivos.
+2. Recalcular SHA-256 de cada ruta listada en `SHA256SUMS` y comparar.
+3. Verificar la firma Ed25519 de `SHA256SUMS` con `publickey.pem` (o `GET /api/evidence-packages/public-key`).
+4. Comprobar que cada `entryHash` de `custody/chain.json` coincide con el payload canónico.
+5. Atajos: botón **Verificar ZIP** en Custodia, o  
+   `cd SICEN-back && npm run verify:evidence-package -- /ruta/paquete.zip`  
+   Un byte alterado debe fallar.
+
+### 5.4 Qué explicar en un testimonio técnico
+
+Alineado a pp. 53 y 64 del manual, conviene distinguir:
+
+| Rol | Qué puede aportar SICEN / el operador |
+|-----|----------------------------------------|
+| Operador del sistema | Qué buque/MMSI se observó, ventana temporal, capas usadas, que se fijaron crudos al caso, que se generó el paquete y se verificaron hashes. |
+| Experto técnico | Cómo se calcula SHA-256, cómo se encadena la custodia, qué firma Ed25519 protege el ZIP, qué driver de almacenamiento se usó, qué versión/commit del simulador produjo una corrida. |
+| Límites honestos | Lo **simulado** (HC/SAR) no es observación; lo **estimado** por un modelo no equivale a un sensor in situ; datos no fijados pudieron expirar; ML-DSA aún no está; la admisibilidad jurídica la decide el órgano competente. |
+
+No afirmar que SICEN «garantiza admisibilidad judicial»: el software documenta integridad y trazabilidad; el derecho aplicable y el tribunal evalúan el resto.
+
+---
+
+## 6. Variables de entorno relevantes
+
+Ver `.env.example` (raíz) y `SICEN-back/.env.example`. Resumen:
+
+| Grupo | Variables | Notas |
+|-------|-----------|-------|
+| Origen | `ORIGIN_DATA_ENABLED`, `AIS_RAW_TTL_DAYS`, `PROVIDER_RESPONSE_TTL_DAYS`, `SIMULATION_RUN_TTL_DAYS`, `AIS_SIGNAL_GAP_MINUTES` | Defaults pensados para Atlas chico. |
+| Storage | `STORAGE_DRIVER`, `S3_*` | Default `local`. Ejemplo MinIO: `docker-compose.s3-example.yml` (credenciales falsas). |
+| Paquete | `EVIDENCE_PACKAGE_PRIVATE_KEY`, `EVIDENCE_PACKAGE_PUBLIC_KEY`, `EVIDENCE_PACKAGE_SIGNING_ALG=ed25519`, `EVIDENCE_PACKAGE_KEY_VERSION` | Nunca commitear PEM reales. |
+
+---
+
+## 7. Lecturas relacionadas en el repo
+
+- README raíz — resumen y link a este documento.
+- Skills: `evidence-integrity-pattern`, `custody-chain-pattern`, `origin-data-retention`, `evidence-s3-storage`, `evidence-package-pattern`.
+- `docs/seguimiento-gps-movimientos-deportivos.md` — GPS de movimientos deportivos (capa operativa distinta del paquete de causa).
+- `SICEN-ais-receiver/README.md` — hardware NMEA que alimenta AIS crudo.
+- `SICEN-sim/README.md` — worker HC/SAR cuyas corridas pueden quedar en `simulationRuns`.

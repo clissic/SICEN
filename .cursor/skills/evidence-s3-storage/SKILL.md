@@ -45,3 +45,5 @@ description: >-
 
 Skill `evidence-package-pattern` (el ZIP puede vivir en el mismo driver
 local/S3 bajo el propósito `evidencePackages`).
+
+Doc de producto: `docs/dominio-maritimo-y-evidencia-digital.md`.

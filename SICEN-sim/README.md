@@ -8,6 +8,13 @@ Servicio Python (FastAPI) que calcula:
 
 Usado por **El Centinela** a través de la API Node (`/api/hc`, `/api/sar`).
 
+Cada corrida que el back registra puede persistirse como **dato de origen**
+(`simulationRuns`: inputs, versión/motor, resultado + hash) y fijarse a un caso
+para el paquete de evidencia. Las trayectorias son **simuladas / estimadas**,
+no observación directa — ver
+[`docs/dominio-maritimo-y-evidencia-digital.md`](../docs/dominio-maritimo-y-evidencia-digital.md)
+(manual UNODC *Maritime Domain Awareness and Digital Evidence*, Annex D, 2026).
+
 ## Arranque local (sin Docker)
 
 ```bash

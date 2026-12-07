@@ -9,6 +9,8 @@ Documentación de lo **implementado hoy** en SICEN para el seguimiento, monitore
 - `.cursor/skills/centinela-map-pattern/SKILL.md` — capa **Posicionamiento SICEN** en El Centinela.
 - `.cursor/skills/geo-dms-format/SKILL.md` — formato DMS obligatorio para lat/long en UI y emails.
 
+**MDA / evidencia digital:** el seguimiento GPS deportivo es capa **operativa** (despachos entre prefecturas). El marco UNODC de evidencia remota, integridad y paquete firmado está en [`docs/dominio-maritimo-y-evidencia-digital.md`](./dominio-maritimo-y-evidencia-digital.md).
+
 ---
 
 ## 1. Resumen
