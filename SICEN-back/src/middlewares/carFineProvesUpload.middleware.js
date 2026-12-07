@@ -7,6 +7,7 @@ import {
 } from "../utils/carFineProveFiles.js";
 import { attachEvidenceOrRespond } from "../utils/evidenceHash.js";
 import { validateJpeg } from "../utils/fileValidation.js";
+import { commitUploadedFilesOrRespond } from "../services/storedFiles.service.js";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_FILES = 3;
@@ -79,6 +80,18 @@ export function uploadCarFineProves(req, res, next) {
     ) {
       return;
     }
+    if (
+      uploadedFiles.length > 0 &&
+      !(await commitUploadedFilesOrRespond(
+        uploadedFiles,
+        "carFineProves",
+        req.user,
+        res,
+        MAX_BYTES
+      ))
+    ) {
+      return;
+    }
 
     next();
   });
@@ -129,6 +142,18 @@ export function uploadCarFineProveSlots(req, res, next) {
     if (
       slotFiles.length > 0 &&
       !(await attachEvidenceOrRespond(slotFiles, req.user?.email, res))
+    ) {
+      return;
+    }
+    if (
+      slotFiles.length > 0 &&
+      !(await commitUploadedFilesOrRespond(
+        slotFiles,
+        "carFineProves",
+        req.user,
+        res,
+        MAX_BYTES
+      ))
     ) {
       return;
     }

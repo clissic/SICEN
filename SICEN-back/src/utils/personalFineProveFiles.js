@@ -91,6 +91,9 @@ export function sanitizeIdForFilename(id) {
  */
 export function renameProveFilesByFineNumber(files, fineNumber) {
   if (!Array.isArray(files) || files.length === 0) return [];
+  if (files.every((f) => f?.webUrl)) {
+    return files.map((f) => f.webUrl);
+  }
   ensurePersonalFineProvesDirSync();
 
   const sanitized = sanitizeIdForFilename(fineNumber);

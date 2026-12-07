@@ -11,6 +11,8 @@ export const evidenceFileSchema = new Schema(
     uploadedBy: { type: String, default: "", trim: true },
     uploadedAt: { type: Date, required: true },
     origin: { type: String, enum: ["upload", "backfill"], default: "upload" },
+    storageKey: { type: String, default: "", trim: true },
+    originalName: { type: String, default: "", trim: true },
   },
   { _id: false }
 );
@@ -24,6 +26,8 @@ export const previousEvidenceFileSchema = new Schema(
     uploadedBy: { type: String, default: "", trim: true },
     uploadedAt: { type: Date, required: true },
     origin: { type: String, enum: ["upload", "backfill"], default: "upload" },
+    storageKey: { type: String, default: "", trim: true },
+    originalName: { type: String, default: "", trim: true },
     supersededAt: { type: Date, required: true },
     supersededBy: { type: String, default: "", trim: true },
     reason: { type: String, enum: ["replace", "remove"], required: true },

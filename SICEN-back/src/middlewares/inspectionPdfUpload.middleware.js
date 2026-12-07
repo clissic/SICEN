@@ -7,6 +7,7 @@ import {
 } from "../utils/inspectionPDFFiles.js";
 import { attachEvidenceOrRespond } from "../utils/evidenceHash.js";
 import { validatePdf } from "../utils/fileValidation.js";
+import { commitUploadedFilesOrRespond } from "../services/storedFiles.service.js";
 
 const MAX_BYTES = 1 * 1024 * 1024; // 1 MB
 const FIELD_NAME = "inspectionPDF";
@@ -71,6 +72,17 @@ export function uploadInspectionPdf(req, res, next) {
     }
 
     if (!(await attachEvidenceOrRespond([req.file], req.user?.email, res))) {
+      return;
+    }
+    if (
+      !(await commitUploadedFilesOrRespond(
+        [req.file],
+        "inspectionsERP",
+        req.user,
+        res,
+        MAX_BYTES
+      ))
+    ) {
       return;
     }
 

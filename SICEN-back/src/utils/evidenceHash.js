@@ -64,7 +64,12 @@ export async function attachEvidenceOrRespond(files, uploadedBy, res) {
 }
 
 export function evidenceRecordForFile(file, url) {
-  return { url, ...file.evidence };
+  return {
+    url: file.webUrl || url,
+    ...file.evidence,
+    storageKey: file.storageKey || "",
+    originalName: String(file.originalname || ""),
+  };
 }
 
 export function evidenceRecordsForFiles(files, urls) {

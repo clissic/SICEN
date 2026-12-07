@@ -9,6 +9,11 @@ vi.mock("../utils/logger.js", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
 
+vi.mock("../services/storedFiles.service.js", () => ({
+  commitUploadedFilesOrRespond: vi.fn(async () => true),
+  commitUploadedFiles: vi.fn(async () => ({ ok: true, records: [] })),
+}));
+
 vi.mock("../utils/carFineProveFiles.js", async () => {
   const nodeFs = await import("node:fs");
   const nodeOs = await import("node:os");

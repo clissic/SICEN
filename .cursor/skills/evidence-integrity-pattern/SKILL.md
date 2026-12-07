@@ -89,9 +89,13 @@ versión previa (`*.prev-...`) en `fine_proves_previous` /
 
 AIS crudo, providers y simulaciones: skill `origin-data-retention`.
 
-## Pendiente (PRs siguientes)
+## Almacenamiento (PR 4)
 
-Archivos en bucket S3 privado cifrado (PR 4) y paquete exportable (PR 5).
+Driver `local` | `s3`: skill `evidence-s3-storage`. Default local; S3/compatible con URLs firmadas, SSE configurable y migración dry-run.
+
+## Pendiente (PR siguiente)
+
+Paquete exportable de evidencia / causa (PR 5).
 
 ## Ejemplos vivos
 

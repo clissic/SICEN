@@ -102,6 +102,9 @@ export function sanitizeIdForFilename(id) {
  */
 export function renameProveFilesByFineNumber(files, fineNumber) {
   if (!Array.isArray(files) || files.length === 0) return [];
+  if (files.every((f) => f?.webUrl)) {
+    return files.map((f) => f.webUrl);
+  }
   ensureCarFineProvesDirSync();
 
   const sanitized = sanitizeIdForFilename(fineNumber);
@@ -111,6 +114,10 @@ export function renameProveFilesByFineNumber(files, fineNumber) {
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
     if (!f?.filename) continue;
+    if (f.webUrl) {
+      finalUrls.push(f.webUrl);
+      continue;
+    }
 
     const fromAbs = path.join(CAR_FINE_PROVES_DIR, f.filename);
 
