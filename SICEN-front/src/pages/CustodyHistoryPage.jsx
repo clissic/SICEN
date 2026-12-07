@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { custodyEntityHistory, custodyVerifyChain } from "../api/client.js";
+import { EvidencePackageActions } from "../components/EvidencePackageActions.jsx";
 import { Layout } from "../components/Layout.jsx";
 
 const ENTITY_OPTIONS = [
@@ -22,6 +23,10 @@ const ACTION_LABELS = {
   approve: "Aprobación",
   cancel: "Cancelación",
   reject: "Rechazo",
+  pin: "Fijación",
+  unpin: "Liberación",
+  migrate: "Migración",
+  export: "Exportación",
 };
 
 function formatUtc(value) {
@@ -147,6 +152,13 @@ export function CustodyHistoryPage() {
             </button>
           </div>
         </form>
+
+        <div className="mb-4">
+          <EvidencePackageActions
+            entityType={entityType}
+            entityId={entityId}
+          />
+        </div>
 
         {error ? (
           <div className="alert alert-danger" role="alert">

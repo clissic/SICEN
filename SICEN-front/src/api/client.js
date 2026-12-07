@@ -904,6 +904,67 @@ export function custodyVerifyChain() {
   return apiFetch("/api/custody/verify");
 }
 
+export function evidencePackageGenerate(entityType, entityId) {
+  const type = encodeURIComponent(String(entityType ?? "").trim());
+  const id = encodeURIComponent(String(entityId ?? "").trim());
+  return apiFetch(`/api/evidence-packages/${type}/${id}`, {
+    method: "POST",
+  });
+}
+
+export function evidencePackagePublicKey() {
+  return apiFetch("/api/evidence-packages/public-key");
+}
+
+export async function evidencePackageDownload(packageId, { filename } = {}) {
+  const id = encodeURIComponent(String(packageId ?? "").trim());
+  const token = getAuthToken();
+  const res = await fetch(`/api/evidence-packages/${id}/download`, {
+    method: "GET",
+    credentials: "include",
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) {
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+    if (res.status === 401) {
+      clearAuthToken();
+    }
+    const err = new Error(data?.msg || "No se pudo descargar el paquete.");
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  const blob = await res.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download =
+      filename ||
+      `sicen-evidence-${String(packageId || "package").slice(0, 8)}.zip`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+  return { ok: true, size: blob.size };
+}
+
+export async function evidencePackageVerify(file) {
+  const body = new FormData();
+  body.append("package", file);
+  return apiFetch("/api/evidence-packages/verify", {
+    method: "POST",
+    body,
+  });
+}
+
 export function originDataAisByMmsi(params = {}) {
   const q = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {

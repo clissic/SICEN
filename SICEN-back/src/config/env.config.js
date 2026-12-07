@@ -260,6 +260,24 @@ export default {
     Math.max(1, Number(process.env.STORAGE_UPLOADS_PER_USER_PER_DAY) || 100),
     10_000
   ),
+  evidencePackageSigningAlg: String(
+    process.env.EVIDENCE_PACKAGE_SIGNING_ALG || "ed25519"
+  )
+    .trim()
+    .toLowerCase(),
+  evidencePackageKeyVersion: String(
+    process.env.EVIDENCE_PACKAGE_KEY_VERSION || "v1"
+  ).trim(),
+  evidencePackagePrivateKey: String(
+    process.env.EVIDENCE_PACKAGE_PRIVATE_KEY || ""
+  ),
+  evidencePackagePublicKey: String(
+    process.env.EVIDENCE_PACKAGE_PUBLIC_KEY || ""
+  ),
+  evidencePackageDownloadTtlSeconds: Math.min(
+    Math.max(600, Number(process.env.EVIDENCE_PACKAGE_DOWNLOAD_TTL_SECONDS) || 900),
+    900
+  ),
 };
 
 if (
