@@ -50,7 +50,10 @@ const SERVER_MANAGED_FIELDS = [
   "voidedBy",
   "voidReason",
   "fine_proves_evidence",
+  "fine_proves_previous",
   "fine_datetime_utc",
+  "inspectionPDFEvidence",
+  "inspectionPDFPrevious",
 ];
 
 export function omitServerManagedFields(update) {

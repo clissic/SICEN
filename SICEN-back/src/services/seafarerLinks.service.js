@@ -30,6 +30,7 @@ import {
   deleteSeafarerLinkIdentityFile,
   resolveSeafarerLinkIdentityAbsolute,
 } from "../utils/seafarerLinkIdentityFiles.js";
+import { recordCustody } from "../utils/custodyAudit.js";
 
 const LINK_REQUESTS_PER_WEEK = 3;
 
@@ -539,15 +540,24 @@ export async function cancelSkipperLinkRequest(user) {
   request.status = "cancelled";
   request.resolvedAt = new Date();
   request.resolvedBy = str(userDoc.email);
-  if (request.identityDocument?.storedName) {
-    deleteSeafarerLinkIdentityFile(request.identityDocument.storedName);
-    request.identityDocument = null;
-  }
   await request.save();
 
   userDoc.seafarerLink = emptyLink();
   userDoc.markModified("seafarerLink");
   await userDoc.save();
+
+  await recordCustody({
+    action: "cancel",
+    entityType: "seafarerLinkRequest",
+    entityId: String(request._id),
+    evidenceUrl: request.identityDocument?.storedName
+      ? String(request.identityDocument.storedName)
+      : "",
+    beforeHash: String(request.identityDocument?.sha256 || ""),
+    actorEmail: str(userDoc.email),
+    actorRole: str(user.role),
+    actorUserId: String(userDoc._id),
+  });
 
   return { msg: "Solicitud de vinculación cancelada." };
 }
@@ -919,6 +929,19 @@ export async function approveLinkRequest(requestId, actor, { identityVerified } 
   request.resolvedAt = new Date();
   request.resolvedBy = actorEmail;
   await request.save();
+
+  await recordCustody({
+    action: "approve",
+    entityType: "seafarerLinkRequest",
+    entityId: String(request._id),
+    evidenceUrl: request.identityDocument?.storedName
+      ? String(request.identityDocument.storedName)
+      : "",
+    beforeHash: String(request.identityDocument?.sha256 || ""),
+    actorEmail,
+    actorRole: str(actor.role),
+    actorUserId: actor?._id != null ? String(actor._id) : "",
+  });
 
   userDoc.seafarerLink = {
     seafarerId: request.seafarerId,

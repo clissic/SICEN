@@ -2,12 +2,16 @@ import mongoose, { isValidObjectId } from "mongoose";
 import { VesselInspectionMongoose } from "../DAO/models/mongoose/vesselInspections.mongoose.js";
 import { VesselMongoose } from "../DAO/models/mongoose/vessels.mongoose.js";
 import { UserMongoose } from "../DAO/models/mongoose/users.mongoose.js";
-import { evidenceRecordForFile } from "../utils/evidenceHash.js";
 import {
-  deleteStoredInspectionPdf,
+  asPreviousEvidenceRecord,
+  evidenceRecordForFile,
+} from "../utils/evidenceHash.js";
+import {
+  archiveStoredInspectionPdf,
   renameInspectionPdfByInspectionId,
 } from "../utils/inspectionPDFFiles.js";
 import { voidDocument, voidedFilter } from "../utils/voidRecord.js";
+import { recordCustody } from "../utils/custodyAudit.js";
 
 /** Nombre canónico del state de usuario que habilita como inspector ERP. */
 const OSERP_STATE_NAME = "Oficial Supervisor por el Estado Rector de Puertos";
@@ -305,7 +309,20 @@ export async function createInspection(body, user, pdfFile = null) {
 
   if (pdfFile) {
     if (doc.inspectionPDF) {
-      deleteStoredInspectionPdf(doc.inspectionPDF);
+      const archivedUrl = archiveStoredInspectionPdf(doc.inspectionPDF);
+      const previous = asPreviousEvidenceRecord(doc.inspectionPDFEvidence, {
+        reason: "replace",
+        supersededBy: email,
+        url: archivedUrl || doc.inspectionPDF,
+      });
+      if (previous) {
+        doc.inspectionPDFPrevious = [
+          ...(Array.isArray(doc.inspectionPDFPrevious)
+            ? doc.inspectionPDFPrevious
+            : []),
+          previous,
+        ];
+      }
     }
     const url = renameInspectionPdfByInspectionId(pdfFile, doc._id);
     if (!url) {
@@ -821,9 +838,32 @@ export async function updateInspectionById(
     }
   }
 
+  const actorEmail = str(user?.email);
+  let pdfCustodyAction = null;
+  let pdfBeforeHash = "";
+  let pdfAfterHash = "";
+  let pdfEvidenceUrl = "";
+
   if (pdfFile) {
+    pdfBeforeHash = String(existing.inspectionPDFEvidence?.sha256 || "");
     if (existing.inspectionPDF) {
-      deleteStoredInspectionPdf(existing.inspectionPDF);
+      const archivedUrl = archiveStoredInspectionPdf(existing.inspectionPDF);
+      const previous = asPreviousEvidenceRecord(
+        existing.inspectionPDFEvidence,
+        {
+          reason: "replace",
+          supersededBy: actorEmail,
+          url: archivedUrl || existing.inspectionPDF,
+        }
+      );
+      if (previous) {
+        existing.inspectionPDFPrevious = [
+          ...(Array.isArray(existing.inspectionPDFPrevious)
+            ? existing.inspectionPDFPrevious
+            : []),
+          previous,
+        ];
+      }
     }
     const url = renameInspectionPdfByInspectionId(pdfFile, existing._id);
     if (!url) {
@@ -831,22 +871,58 @@ export async function updateInspectionById(
     }
     existing.inspectionPDF = url;
     existing.inspectionPDFEvidence = evidenceRecordForFile(pdfFile, url);
+    pdfCustodyAction = "replace";
+    pdfAfterHash = String(existing.inspectionPDFEvidence?.sha256 || "");
+    pdfEvidenceUrl = url;
   } else if (
     body &&
     (body.removeInspectionPDF === true || body.removeInspectionPDF === "true")
   ) {
+    pdfBeforeHash = String(existing.inspectionPDFEvidence?.sha256 || "");
+    let archivedUrl = "";
     if (existing.inspectionPDF) {
-      deleteStoredInspectionPdf(existing.inspectionPDF);
+      archivedUrl = archiveStoredInspectionPdf(existing.inspectionPDF) || "";
+      const previous = asPreviousEvidenceRecord(
+        existing.inspectionPDFEvidence,
+        {
+          reason: "remove",
+          supersededBy: actorEmail,
+          url: archivedUrl || existing.inspectionPDF,
+        }
+      );
+      if (previous) {
+        existing.inspectionPDFPrevious = [
+          ...(Array.isArray(existing.inspectionPDFPrevious)
+            ? existing.inspectionPDFPrevious
+            : []),
+          previous,
+        ];
+      }
     }
     existing.inspectionPDF = "";
     existing.inspectionPDFEvidence = undefined;
+    pdfCustodyAction = "remove";
+    pdfEvidenceUrl = archivedUrl;
   }
 
   existing.metadata = {
     createdBy: existing.metadata?.createdBy || "",
-    lastModifiedBy: str(user?.email),
+    lastModifiedBy: actorEmail,
   };
   await existing.save();
+
+  await recordCustody({
+    action: pdfCustodyAction || "edit",
+    entityType: "vesselInspection",
+    entityId: String(existing._id),
+    evidenceUrl: pdfEvidenceUrl,
+    beforeHash: pdfBeforeHash,
+    afterHash: pdfAfterHash,
+    actorEmail,
+    actorRole: str(user?.role),
+    actorUserId: user?._id != null ? String(user._id) : "",
+  });
+
   return existing.toObject();
 }
 
@@ -856,7 +932,7 @@ export async function voidInspectionById(inspectionId, reason, user) {
     throw httpError("Identificador de inspección no válido.", 400);
   }
   const existing = await VesselInspectionMongoose.findById(id)
-    .select("voidedAt")
+    .select("voidedAt inspectionPDF inspectionPDFEvidence")
     .lean()
     .exec();
   if (!existing) {
@@ -868,6 +944,16 @@ export async function voidInspectionById(inspectionId, reason, user) {
   if (!voided) {
     throw httpError("La inspección ya estaba anulada.", 409);
   }
+  await recordCustody({
+    action: "void",
+    entityType: "vesselInspection",
+    entityId: id,
+    evidenceUrl: String(existing.inspectionPDF || ""),
+    beforeHash: String(existing.inspectionPDFEvidence?.sha256 || ""),
+    actorEmail: str(user?.email),
+    actorRole: str(user?.role),
+    actorUserId: user?._id != null ? String(user._id) : "",
+  });
   return voided.toObject();
 }
 

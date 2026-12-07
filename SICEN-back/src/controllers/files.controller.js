@@ -6,7 +6,15 @@ import { CAR_FINE_PROVES_DIR } from "../utils/carFineProveFiles.js";
 import { SHIP_FINE_PROVES_DIR } from "../utils/shipFineProveFiles.js";
 import { PERSONAL_FINE_PROVES_DIR } from "../utils/personalFineProveFiles.js";
 import { INSPECTION_PDFS_DIR } from "../utils/inspectionPDFFiles.js";
+import { recordCustodyFromReq } from "../utils/custodyAudit.js";
 import { logger } from "../utils/logger.js";
+
+const EVIDENCE_FILE_TYPES = new Set([
+  "carFineProves",
+  "shipFineProves",
+  "personalFineProves",
+  "inspectionsERP",
+]);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -139,8 +147,26 @@ export async function getFile(req, res) {
     const ext = path.extname(filename).toLowerCase();
     const contentType = fileConfig.contentTypes[ext] || "application/octet-stream";
 
-    // Servir el archivo
     res.type(contentType);
+    const wantsDownload =
+      String(req.query?.download || "").trim() === "1" ||
+      String(req.query?.disposition || "")
+        .trim()
+        .toLowerCase() === "attachment";
+    if (wantsDownload) {
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${filename}"`
+      );
+    }
+    if (EVIDENCE_FILE_TYPES.has(type)) {
+      recordCustodyFromReq(req, {
+        action: wantsDownload ? "download" : "view",
+        entityType: "evidenceFile",
+        entityId: `${type}/${filename}`,
+        evidenceUrl: `/uploads/${type}/${filename}`,
+      });
+    }
     res.sendFile(filePath, (err) => {
       if (err) {
         logger.error(`Error serving file ${type}/${filename}: ${err.message}`);

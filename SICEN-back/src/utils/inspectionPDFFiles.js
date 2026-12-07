@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -96,7 +97,9 @@ export function renameInspectionPdfByInspectionId(file, inspectionId) {
       return null;
     }
     if (fromAbs !== toAbs) {
-      if (fs.existsSync(toAbs)) fs.unlinkSync(toAbs);
+      if (fs.existsSync(toAbs)) {
+        archiveInspectionPdfBasename(finalBase);
+      }
       fs.renameSync(fromAbs, toAbs);
     }
     return `${UPLOADED_INSPECTION_PDF_PREFIX}${finalBase}`;
@@ -111,6 +114,40 @@ export function renameInspectionPdfByInspectionId(file, inspectionId) {
   }
 }
 
+export function archiveStoredInspectionPdf(webPath) {
+  if (!webPath || typeof webPath !== "string") return null;
+  const trimmed = webPath.trim();
+  if (!trimmed.startsWith(UPLOADED_INSPECTION_PDF_PREFIX)) return null;
+
+  const relativeName = trimmed
+    .slice(UPLOADED_INSPECTION_PDF_PREFIX.length)
+    .replace(/^\/+/, "");
+  if (!isSafeBasename(relativeName)) return null;
+
+  const archivedBase = archiveInspectionPdfBasename(relativeName);
+  if (!archivedBase) return null;
+  return `${UPLOADED_INSPECTION_PDF_PREFIX}${archivedBase}`;
+}
+
+function archiveInspectionPdfBasename(baseName) {
+  if (!isSafeBasename(baseName)) return null;
+  const abs = path.join(INSPECTION_PDFS_DIR, baseName);
+  const root = path.resolve(INSPECTION_PDFS_DIR);
+  if (!abs.startsWith(root) || !fs.existsSync(abs)) return null;
+  const ext = path.extname(baseName) || ".pdf";
+  const stem = path.basename(baseName, ext);
+  const archivedBase = `${stem}.prev-${Date.now()}-${randomUUID().slice(0, 8)}${ext}`;
+  const archivedAbs = path.join(INSPECTION_PDFS_DIR, archivedBase);
+  if (!archivedAbs.startsWith(root)) return null;
+  try {
+    fs.renameSync(abs, archivedAbs);
+    return archivedBase;
+  } catch (e) {
+    logger.warn("archiveInspectionPdfBasename: " + e);
+    return null;
+  }
+}
+
 /**
  * Elimina del disco un PDF previamente almacenado, identificándolo por su URL
  * pública. Ignora URLs externas, data URLs y rutas con `..`/separadores.
@@ -118,26 +155,5 @@ export function renameInspectionPdfByInspectionId(file, inspectionId) {
  * @param {string|null|undefined} webPath
  */
 export function deleteStoredInspectionPdf(webPath) {
-  if (!webPath || typeof webPath !== "string") return;
-  const trimmed = webPath.trim();
-  if (!trimmed.startsWith(UPLOADED_INSPECTION_PDF_PREFIX)) return;
-
-  const relativeName = trimmed
-    .slice(UPLOADED_INSPECTION_PDF_PREFIX.length)
-    .replace(/^\/+/, "");
-  if (!isSafeBasename(relativeName)) return;
-
-  const abs = path.join(INSPECTION_PDFS_DIR, relativeName);
-  const root = path.resolve(INSPECTION_PDFS_DIR);
-  if (!abs.startsWith(root)) {
-    logger.warn(
-      "deleteStoredInspectionPdf: ruta fuera de storage/inspectionsERP, omitido."
-    );
-    return;
-  }
-  try {
-    if (fs.existsSync(abs)) fs.unlinkSync(abs);
-  } catch (e) {
-    logger.warn("deleteStoredInspectionPdf: " + e);
-  }
+  archiveStoredInspectionPdf(webPath);
 }

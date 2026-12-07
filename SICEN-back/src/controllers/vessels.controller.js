@@ -556,8 +556,15 @@ export const vesselsController = {
           msg: "Indique el identificador del buque.",
         });
       }
-      const deleted = await deleteVesselByIdentifier(vesselIdParam);
-      if (!deleted) {
+      const result = await deleteVesselByIdentifier(vesselIdParam);
+      if (result?.reason === "has_inspections") {
+        return res.status(409).json({
+          ok: false,
+          msg: `No se puede eliminar el buque porque tiene ${result.inspectionCount} inspección(es) asociada(s). Anule las inspecciones si corresponde, pero el buque debe conservarse para la cadena de custodia.`,
+          inspectionCount: result.inspectionCount,
+        });
+      }
+      if (!result?.ok) {
         return res.status(404).json({
           ok: false,
           msg: "Buque no encontrado.",

@@ -8,6 +8,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { InspectionCompletionModal } from "../components/InspectionCompletionModal.jsx";
 import { InspectorsCell } from "../components/InspectorBadge.jsx";
 import { Layout } from "../components/Layout.jsx";
+import { VoidedFilterSelect } from "../components/VoidedFilterSelect.jsx";
 import {
   currentExerciseYear,
   getActiveInspectionYear,
@@ -99,6 +100,8 @@ function InspectionsSearchSection({
   onModifyClick,
   showInspectors = false,
   usersByEmail,
+  voided = "",
+  canSeeVoided = false,
 }) {
   const [searchInput, setSearchInput] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -126,6 +129,7 @@ function InspectionsSearchSection({
     if (Number.isFinite(year) && year > 0) params.year = year;
     if (mine) params.mine = "true";
     if (appliedSearch) params.search = appliedSearch;
+    if (canSeeVoided && voided) params.voided = voided;
 
     vesselInspectionsPaginated(params)
       .then((r) => {
@@ -143,11 +147,11 @@ function InspectionsSearchSection({
     return () => {
       cancelled = true;
     };
-  }, [mine, performed, year, page, appliedSearch, refetchNonce]);
+  }, [mine, performed, year, page, appliedSearch, refetchNonce, voided, canSeeVoided]);
 
   useEffect(() => {
     setPage(1);
-  }, [mine, performed, year]);
+  }, [mine, performed, year, voided]);
 
   function handleSearchSubmit(e) {
     e.preventDefault();
@@ -401,9 +405,11 @@ function InspectionsSearchSection({
 
 export function ConsultInspectionsListPage() {
   const { user } = useAuth();
+  const canSeeVoided = ["admin", "superAdmin"].includes(user?.role);
   const [year, setYear] = useState(
     () => getActiveInspectionYear() ?? currentExerciseYear()
   );
+  const [voided, setVoided] = useState("");
   /* Una sola pieza de estado para el modal: la fila que se está
      editando/completando. `InspectionCompletionModal` deduce del propio
      registro si está en modo creación (ingreso pendiente) o edición
@@ -484,6 +490,16 @@ export function ConsultInspectionsListPage() {
           </Link>
         </div>
 
+        {canSeeVoided ? (
+          <div className="row g-3 mb-3">
+            <VoidedFilterSelect
+              id="inspections_voided_filter"
+              value={voided}
+              onChange={setVoided}
+            />
+          </div>
+        ) : null}
+
         <InspectionsSearchSection
           title="Mis inspecciones"
           description={
@@ -497,6 +513,8 @@ export function ConsultInspectionsListPage() {
           emptyMessage="Aún no realizaste inspecciones en este ejercicio."
           refetchNonce={refetchNonce}
           onModifyClick={handleModifyClick}
+          voided={voided}
+          canSeeVoided={canSeeVoided}
         />
 
         <InspectionsSearchSection
@@ -508,6 +526,8 @@ export function ConsultInspectionsListPage() {
           emptyMessage="No hay ingresos pendientes de inspección en este ejercicio."
           refetchNonce={refetchNonce}
           onPendingClick={handlePendingClick}
+          voided={voided}
+          canSeeVoided={canSeeVoided}
         />
 
         <InspectionsSearchSection
@@ -520,6 +540,8 @@ export function ConsultInspectionsListPage() {
           onModifyClick={handleModifyClick}
           showInspectors
           usersByEmail={usersByEmail}
+          voided={voided}
+          canSeeVoided={canSeeVoided}
         />
 
         <InspectionCompletionModal

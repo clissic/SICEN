@@ -61,6 +61,7 @@ import { RejectAccountRequestPage } from "./pages/RejectAccountRequestPage.jsx";
 import { AllUsersPage } from "./pages/AllUsersPage.jsx";
 import { UpdateUserPage } from "./pages/UpdateUserPage.jsx";
 import { DeleteUserPage } from "./pages/DeleteUserPage.jsx";
+import { CustodyHistoryPage } from "./pages/CustodyHistoryPage.jsx";
 import { NotFoundPage } from "./pages/NotFoundPage.jsx";
 import { EstadoRectorPuertosPage } from "./pages/EstadoRectorPuertosPage.jsx";
 import { CentinelaPage } from "./pages/CentinelaPage.jsx";
@@ -649,6 +650,14 @@ export default function App() {
         element={
           <ProtectedRoute admin>
             <UsersMenuPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/usuarios/custodia"
+        element={
+          <ProtectedRoute admin>
+            <CustodyHistoryPage />
           </ProtectedRoute>
         }
       />

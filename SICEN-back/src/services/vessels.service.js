@@ -22,6 +22,7 @@ import {
 import { logger } from "../utils/logger.js";
 import { ownerStringMatchesSkipper, ownerLabelFromSkipper, skipperCanManageVessel } from "../utils/skipperVesselOwner.js";
 import { UserMongoose } from "../DAO/models/mongoose/users.mongoose.js";
+import { VesselInspectionMongoose } from "../DAO/models/mongoose/vesselInspections.mongoose.js";
 import { createPlaceholderInspectionForVessel } from "./vesselInspections.service.js";
 
 function escapeRegex(s) {
@@ -858,16 +859,26 @@ export async function findVesselByIdentifierWithFines(vesselIdParam) {
   return null;
 }
 
-/**
- * Elimina el documento del buque por `id` de negocio o `_id` MongoDB.
- * @param {string} vesselIdParam
- * @returns {Promise<boolean>} true si se eliminó un documento
- */
 export async function deleteVesselByIdentifier(vesselIdParam) {
   const doc = await findVesselByIdentifier(vesselIdParam);
-  if (!doc?._id) return false;
+  if (!doc?._id) {
+    return { ok: false, reason: "not_found" };
+  }
+  const inspectionCount = await VesselInspectionMongoose.countDocuments({
+    vesselId: doc._id,
+  }).exec();
+  if (inspectionCount > 0) {
+    return {
+      ok: false,
+      reason: "has_inspections",
+      inspectionCount,
+    };
+  }
   const res = await VesselMongoose.deleteOne({ _id: doc._id }).exec();
-  return res.deletedCount === 1;
+  if (res.deletedCount !== 1) {
+    return { ok: false, reason: "not_found" };
+  }
+  return { ok: true, reason: "deleted" };
 }
 
 /**

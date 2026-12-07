@@ -6,10 +6,9 @@ import {
   deleteStoredProveFiles,
   renameProveFilesByFineNumber,
 } from "../utils/carFineProveFiles.js";
-import {
-  evidenceRecordsAfterSlotUpdate,
-  evidenceRecordsForFiles,
-} from "../utils/evidenceHash.js";
+import { evidenceRecordsForFiles } from "../utils/evidenceHash.js";
+import { applyFineProveSlotUpdate } from "../utils/fineProveVersioning.js";
+import { recordCustodyFromReq } from "../utils/custodyAudit.js";
 import { logger } from "../utils/logger.js";
 import {
   omitServerManagedFields,
@@ -207,10 +206,13 @@ class CarFinesController {
       });
       logger.info(`Car fine: ${JSON.stringify(carFineCreated)} created by ${fine_author}`);
       if (carFineCreated) {
-        const _id = req.user._id;
-        const fullUser = await userService.findById(_id);
-        const fines = [...(fullUser.fines || []), carFineCreated];
-        await userService.updateFines({ _id, fines });
+        await recordCustodyFromReq(req, {
+          action: "upload",
+          entityType: "carFine",
+          entityId: String(carFineCreated.fine_number),
+          evidenceUrl: Array.isArray(fine_proves) ? fine_proves[0] || "" : "",
+          afterHash: fine_proves_evidence[0]?.sha256 || "",
+        });
         return res.status(201).json({
           status: "success",
           msg: `Multa N° ${carFineCreated.fine_number} creada correctamente.`,
@@ -489,27 +491,32 @@ class CarFinesController {
           msg: `La multa N°${fine_number} está anulada y no puede modificarse.`,
         });
       }
+      let custodyPartial = {
+        action: "edit",
+        entityType: "carFine",
+        entityId: String(fine_number),
+      };
       if (hasProveChanges) {
-        const finalUrls = applyProveUpdatesForFine({
-          existingProves: Array.isArray(current.fine_proves)
-            ? current.fine_proves
-            : current.fine_proves
-              ? [current.fine_proves]
-              : [],
+        const proveUpdate = applyFineProveSlotUpdate({
+          applyProveUpdatesForFine,
+          existingProves: current.fine_proves,
+          existingEvidence: current.fine_proves_evidence ?? [],
+          existingPrevious: current.fine_proves_previous ?? [],
           slotActions,
           slotFiles: filesBySlot,
           fineNumber: fine_number,
+          supersededBy: user.email,
         });
-        updatedCarFine.fine_proves = finalUrls;
-        updatedCarFine.fine_proves_evidence = evidenceRecordsAfterSlotUpdate({
-          existingProves: Array.isArray(current.fine_proves)
-            ? current.fine_proves
-            : [],
-          existingEvidence: current.fine_proves_evidence ?? [],
-          slotActions,
-          slotFiles: filesBySlot,
-          finalUrls,
-        });
+        updatedCarFine.fine_proves = proveUpdate.fine_proves;
+        updatedCarFine.fine_proves_evidence = proveUpdate.fine_proves_evidence;
+        updatedCarFine.fine_proves_previous = proveUpdate.fine_proves_previous;
+        custodyPartial = {
+          ...custodyPartial,
+          action: proveUpdate.custodyAction,
+          evidenceUrl: proveUpdate.evidenceUrl,
+          beforeHash: proveUpdate.beforeHash,
+          afterHash: proveUpdate.afterHash,
+        };
         cleanupFiles = [];
       } else {
         delete updatedCarFine.fine_proves;
@@ -520,6 +527,7 @@ class CarFinesController {
         updatedCarFine
       );
       if (carFine) {
+        await recordCustodyFromReq(req, custodyPartial);
         logger.info(
           `Multa N° ${fine_number} actualizada con éxito por ${user.rank} ${user.first_name} ${user.last_name}: ${carFine}`
         );
@@ -715,6 +723,18 @@ class CarFinesController {
           msg: `La multa N°${fineNumber} ya estaba anulada.`,
         });
       }
+      if (current._id) {
+        await userService.pullFineFromAllUsers(current._id);
+      }
+      await recordCustodyFromReq(req, {
+        action: "void",
+        entityType: "carFine",
+        entityId: String(fineNumber),
+        beforeHash: current.fine_proves_evidence?.[0]?.sha256 || "",
+        evidenceUrl: Array.isArray(current.fine_proves)
+          ? current.fine_proves[0] || ""
+          : "",
+      });
       logger.info(`Multa N° ${fineNumber} anulada por ${user.email}.`);
       return res.status(200).json({
         ok: true,

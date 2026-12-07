@@ -6,7 +6,6 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Mock de logger
 vi.mock("../utils/logger.js", () => ({
   logger: {
     warn: vi.fn(),
@@ -14,6 +13,11 @@ vi.mock("../utils/logger.js", () => ({
     info: vi.fn(),
     error: vi.fn(),
   },
+}));
+
+vi.mock("../utils/custodyAudit.js", () => ({
+  recordCustodyFromReq: vi.fn(async () => null),
+  recordCustody: vi.fn(async () => null),
 }));
 
 // Mocks de los directorios (usando paths inline para evitar hoisting issues)
