@@ -1,4 +1,5 @@
 import { logger } from "../../utils/logger.js";
+import { voidDocument, voidedFilter } from "../../utils/voidRecord.js";
 import { CarFinesMongoose } from "./mongoose/carFines.mongoose.js";
 
 export async function getNextCarFineNumber() {
@@ -15,7 +16,7 @@ export async function getNextCarFineNumber() {
 class CarFinesModel {
   async getAll() {
     const carFines = await CarFinesMongoose.find(
-      {},
+      voidedFilter("exclude"),
       {
         _id: true,
         fine_number: true,
@@ -27,6 +28,9 @@ class CarFinesModel {
         fine_author: true,
         fine_proves: true,
         fine_status: true,
+        voidedAt: true,
+        voidedBy: true,
+        voidReason: true,
         car_brand: true,
         car_model: true,
         car_reg_number: true,
@@ -58,6 +62,9 @@ class CarFinesModel {
         fine_author: true,
         fine_proves: true,
         fine_status: true,
+        voidedAt: true,
+        voidedBy: true,
+        voidReason: true,
         car_brand: true,
         car_model: true,
         car_reg_number: true,
@@ -79,6 +86,7 @@ class CarFinesModel {
     fine_extra_amount,
     fine_author,
     fine_proves,
+    fine_proves_evidence,
     car_brand,
     car_model,
     car_reg_number,
@@ -97,6 +105,7 @@ class CarFinesModel {
       fine_extra_amount,
       fine_author,
       fine_proves,
+      fine_proves_evidence,
       car_brand,
       car_model,
       car_reg_number,
@@ -109,15 +118,10 @@ class CarFinesModel {
     return carFineCreated;
   }
 
-  async deleteOne(id) {
-    const carFineDeleted = await CarFinesMongoose.deleteOne({_id: id});
-    return carFineDeleted;
-  }
-
   async findByEmail(email) {
     try {
       const userFines = await CarFinesMongoose.find(
-        { fine_author: email },
+        { fine_author: email, ...voidedFilter("exclude") },
         {
           _id: true,
           fine_number: true,
@@ -129,6 +133,9 @@ class CarFinesModel {
           fine_author: true,
           fine_proves: true,
           fine_status: true,
+          voidedAt: true,
+          voidedBy: true,
+          voidReason: true,
           car_brand: true,
           car_model: true,
           car_reg_number: true,
@@ -168,19 +175,8 @@ class CarFinesModel {
     }
   }
 
-  async findOneAndDelete(query) {
-    try {
-
-      const carFineDeleted = await CarFinesMongoose.deleteOne(query);
-
-      if (!carFineDeleted) {
-        throw new Error('No se encontró la multa para eliminar');
-      }
-
-      return carFineDeleted;
-    } catch (error) {
-      throw new Error(`Error al eliminar la multa: ${error.message}`);
-    }
+  async voidByNumber(fine_number, reason, user) {
+    return voidDocument(CarFinesMongoose, { fine_number }, reason, user);
   }
 }
 

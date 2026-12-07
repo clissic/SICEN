@@ -161,26 +161,26 @@ export function CarFinesMenuPage() {
           <div className="col">
             <Link
               className="text-decoration-none"
-              to="/multas/vehiculos/eliminar"
+              to="/multas/vehiculos/anular"
             >
               <div className="card h-100 shadow-sm border-danger">
                 <img
                   src="/img/deleteCarFine.jpg"
-                  alt="Borrar multa"
+                  alt="Anular multa"
                   className="card-img-top"
                   loading="lazy"
                 />
                 <div className="card-body">
                   <div className="d-flex align-items-start gap-2">
                     <i
-                      className="menu-tile-icon bi bi-trash3 me-1 px-2 py-1 border border-danger rounded-1 bg-danger text-white flex-shrink-0"
+                      className="menu-tile-icon bi bi-slash-circle me-1 px-2 py-1 border border-danger rounded-1 bg-danger text-white flex-shrink-0"
                       style={ICON_TILE}
                       aria-hidden
                     />
                     <div className="min-w-0">
-                      <div className="fw-semibold text-danger">BORRAR MULTA</div>
+                      <div className="fw-semibold text-danger">ANULAR MULTA</div>
                       <div className="text-muted small">
-                        Eliminar una multa de la base de datos.
+                        Anular una multa. El registro y sus pruebas se conservan.
                       </div>
                     </div>
                   </div>

@@ -43,8 +43,8 @@ vesselInspectionsRouter.put(
   vesselInspectionsController.update
 );
 
-vesselInspectionsRouter.delete(
-  "/:id",
+vesselInspectionsRouter.post(
+  "/:id/void",
   ...adminGuarded,
-  vesselInspectionsController.remove
+  vesselInspectionsController.voidOne
 );

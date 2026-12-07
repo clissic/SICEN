@@ -1,21 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  deleteVesselInspection,
   usersGetAll,
   vesselInspectionsPaginated,
+  voidVesselInspection,
 } from "../api/client.js";
+import { useAuth } from "../context/AuthContext.jsx";
 import { Layout } from "../components/Layout.jsx";
+import { VoidReasonModal } from "../components/VoidReasonModal.jsx";
 import {
   InspectorsCell,
   inspectorPlainLabel,
 } from "../components/InspectorBadge.jsx";
-import {
-  confirmDelete,
-  escapeHtml,
-  notifyDeleteError,
-  notifyDeleteSuccess,
-} from "../utils/confirmDelete.js";
+import { formatUtcDateTime } from "../utils/voidReason.js";
 
 const PAGE_SIZE = 5;
 
@@ -45,12 +42,6 @@ function vesselLabel(v) {
   return name || imo || "—";
 }
 
-/**
- * Construye una etiqueta humana ("Rango Apellido, Nombre" separados por
- * "·") para uno o varios inspectores. Sólo se usa en el Swal de
- * confirmación de borrado (HTML plano), donde el badge interactivo no
- * funciona. En la tabla principal se renderiza `InspectorsCell`.
- */
 function inspectorsPlainList(emails, byEmail) {
   if (!Array.isArray(emails) || emails.length === 0) return "—";
   return emails
@@ -64,7 +55,8 @@ function inspectorsPlainList(emails, byEmail) {
     .join(" · ");
 }
 
-export function DeleteInspectionPage() {
+export function VoidInspectionPage() {
+  const { user } = useAuth();
   /* Estado del formulario de búsqueda. Se trabaja con dos estados por filtro:
      el que el usuario edita en el input (`*Input`) y el que efectivamente
      se aplicó al backend (`applied*`), para que la búsqueda no dispare en
@@ -81,7 +73,10 @@ export function DeleteInspectionPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const [deletingId, setDeletingId] = useState("");
+  const [voidTarget, setVoidTarget] = useState(null);
+  const [voiding, setVoiding] = useState(false);
+  const [showVoided, setShowVoided] = useState(false);
+  const [successMsg, setSuccessMsg] = useState("");
   const [refetchNonce, setRefetchNonce] = useState(0);
 
   /* Mapa email → user para resolver el nombre legible de los inspectores.
@@ -130,6 +125,7 @@ export function DeleteInspectionPage() {
     };
     if (appliedSearch) params.search = appliedSearch;
     if (appliedDate) params.inspectionDate = appliedDate;
+    if (showVoided) params.voided = "only";
 
     vesselInspectionsPaginated(params)
       .then((r) => {
@@ -147,7 +143,7 @@ export function DeleteInspectionPage() {
     return () => {
       cancelled = true;
     };
-  }, [page, appliedSearch, appliedDate, hasSearched, refetchNonce]);
+  }, [page, appliedSearch, appliedDate, hasSearched, refetchNonce, showVoided]);
 
   function handleSearchSubmit(e) {
     e.preventDefault();
@@ -170,38 +166,15 @@ export function DeleteInspectionPage() {
     setError("");
   }
 
-  async function handleDelete(row) {
-    if (!row || !row._id) return;
-    const label = vesselLabel(row.vesselId);
-    const inspector = inspectorsPlainList(row.inspectors, usersByEmail);
-    const result = await confirmDelete({
-      resource: "inspección",
-      summaryHtml: `
-        <p class="mb-2">Se eliminará permanentemente la siguiente inspección:</p>
-        <ul class="mb-2 ps-3">
-          <li>Buque: <strong>${escapeHtml(label)}</strong></li>
-          <li>Fecha de inspección: <strong>${escapeHtml(
-            formatDate(row.inspectionDate)
-          )}</strong></li>
-          <li>Puerto: <strong>${escapeHtml(row.arrivalPort || "—")}</strong></li>
-          <li>Inspector: <strong>${escapeHtml(inspector)}</strong></li>
-        </ul>
-      `,
-      extraNote: row.inspectionPDF
-        ? "También se borrará el PDF de la inspección asociado."
-        : undefined,
-    });
-    if (!result.isConfirmed) return;
-
-    setDeletingId(String(row._id));
+  async function handleVoid(reason) {
+    setVoiding(true);
     try {
-      const data = await deleteVesselInspection(row._id);
-      await notifyDeleteSuccess(data?.msg);
+      const result = await voidVesselInspection(voidTarget._id, reason);
+      setVoidTarget(null);
+      setSuccessMsg(result?.msg || "Inspección anulada correctamente.");
       setRefetchNonce((n) => n + 1);
-    } catch (e) {
-      await notifyDeleteError(e, "No se pudo eliminar la inspección.");
     } finally {
-      setDeletingId("");
+      setVoiding(false);
     }
   }
 
@@ -213,6 +186,7 @@ export function DeleteInspectionPage() {
   const hasNext = Boolean(data?.hasNextPage);
 
   const hasAnyFilter = Boolean(appliedSearch || appliedDate);
+  const canSeeVoided = ["admin", "superAdmin"].includes(user?.role);
   const filtersSummary = useMemo(() => {
     const parts = [];
     if (appliedSearch) parts.push(`OMI/nombre: "${appliedSearch}"`);
@@ -225,11 +199,11 @@ export function DeleteInspectionPage() {
       <div className="container py-4">
         <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
           <div>
-            <h3 className="m-0">Eliminar inspección</h3>
+            <h3 className="m-0">Anular inspección</h3>
             <p className="text-muted small mb-0 mt-1">
               Buscá una inspección por OMI/nombre del buque o por fecha de
-              realización y eliminala del sistema. Podés combinar ambos filtros
-              o usar solo uno.
+              realización y anulala. La inspección y su PDF se conservan en el
+              sistema. Podés combinar ambos filtros o usar solo uno.
             </p>
           </div>
           <Link
@@ -288,6 +262,25 @@ export function DeleteInspectionPage() {
                   onChange={(e) => setDateInput(e.target.value)}
                 />
               </div>
+              {canSeeVoided ? (
+                <div className="col-12 col-md-auto">
+                  <div className="form-check">
+                    <input
+                      id="del-show-voided"
+                      type="checkbox"
+                      className="form-check-input"
+                      checked={showVoided}
+                      onChange={(e) => {
+                        setShowVoided(e.target.checked);
+                        setPage(1);
+                      }}
+                    />
+                    <label className="form-check-label small" htmlFor="del-show-voided">
+                      Ver solo anuladas
+                    </label>
+                  </div>
+                </div>
+              ) : null}
               <div className="col-12 col-md-auto d-flex gap-2">
                 <button
                   type="submit"
@@ -310,6 +303,12 @@ export function DeleteInspectionPage() {
             {hasSearched && filtersSummary ? (
               <div className="text-muted small mb-2">
                 Filtros aplicados: {filtersSummary}
+              </div>
+            ) : null}
+
+            {successMsg ? (
+              <div className="alert alert-success py-2 small mb-2" role="status">
+                {successMsg}
               </div>
             ) : null}
 
@@ -351,54 +350,47 @@ export function DeleteInspectionPage() {
                       </td>
                     </tr>
                   ) : (
-                    rows.map((r) => {
-                      const isDeleting = deletingId === String(r._id);
-                      return (
-                        <tr key={r._id}>
-                          <td className="text-break">
-                            {vesselLabel(r.vesselId)}
-                          </td>
-                          <td>{formatDate(r.inspectionDate)}</td>
-                          <td className="text-break">{r.arrivalPort || "—"}</td>
-                          <td>
-                            <InspectorsCell
-                              inspectors={r.inspectors}
-                              usersByEmail={usersByEmail}
-                            />
-                          </td>
-                          <td className="text-end text-nowrap">
+                    rows.map((r) => (
+                      <tr key={r._id}>
+                        <td className="text-break">{vesselLabel(r.vesselId)}</td>
+                        <td>{formatDate(r.inspectionDate)}</td>
+                        <td className="text-break">{r.arrivalPort || "—"}</td>
+                        <td>
+                          <InspectorsCell
+                            inspectors={r.inspectors}
+                            usersByEmail={usersByEmail}
+                          />
+                        </td>
+                        <td className="text-end">
+                          {r.voidedAt ? (
+                            <div className="small text-start text-danger-emphasis">
+                              <span className="badge text-bg-danger d-inline-flex align-items-center gap-1 mb-1">
+                                <span className="material-symbols-outlined" aria-hidden>
+                                  block
+                                </span>
+                                Registro anulado
+                              </span>
+                              <div className="text-break">Motivo: {r.voidReason || "—"}</div>
+                              <div className="text-break">
+                                {r.voidedBy || "—"} · {formatUtcDateTime(r.voidedAt)}
+                              </div>
+                            </div>
+                          ) : (
                             <button
                               type="button"
                               className="btn btn-sm btn-danger d-inline-flex align-items-center gap-2"
-                              onClick={() => handleDelete(r)}
-                              disabled={isDeleting || Boolean(deletingId)}
-                              aria-busy={isDeleting}
+                              onClick={() => setVoidTarget(r)}
+                              disabled={voiding}
                             >
-                              {isDeleting ? (
-                                <>
-                                  <span
-                                    className="spinner-border spinner-border-sm"
-                                    role="status"
-                                    aria-hidden
-                                    style={{
-                                      width: "1em",
-                                      height: "1em",
-                                      borderWidth: "0.15em",
-                                    }}
-                                  />
-                                  <span>Eliminando…</span>
-                                </>
-                              ) : (
-                                <>
-                                  <i className="bi bi-trash3" aria-hidden />
-                                  <span>Eliminar</span>
-                                </>
-                              )}
+                              <span className="material-symbols-outlined" aria-hidden>
+                                block
+                              </span>
+                              <span>Anular</span>
                             </button>
-                          </td>
-                        </tr>
-                      );
-                    })
+                          )}
+                        </td>
+                      </tr>
+                    ))
                   )}
                 </tbody>
               </table>
@@ -441,6 +433,35 @@ export function DeleteInspectionPage() {
           </div>
         </section>
       </div>
+      <VoidReasonModal
+        open={Boolean(voidTarget)}
+        title="Anular inspección"
+        summary={
+          voidTarget ? (
+            <ul className="mb-3 ps-3">
+              <li>
+                Buque: <strong>{vesselLabel(voidTarget.vesselId)}</strong>
+              </li>
+              <li>
+                Fecha de inspección:{" "}
+                <strong>{formatDate(voidTarget.inspectionDate)}</strong>
+              </li>
+              <li>
+                Puerto: <strong>{voidTarget.arrivalPort || "—"}</strong>
+              </li>
+              <li>
+                Inspector:{" "}
+                <strong>
+                  {inspectorsPlainList(voidTarget.inspectors, usersByEmail)}
+                </strong>
+              </li>
+            </ul>
+          ) : null
+        }
+        saving={voiding}
+        onClose={() => setVoidTarget(null)}
+        onConfirm={handleVoid}
+      />
     </Layout>
   );
 }

@@ -70,7 +70,7 @@ para editar inspecciones existentes.
  listado padre refresque sus secciones.
 3. **Listados**: filtrar siempre `inspectionPerformed: true|false`
  explícitamente en los params del paginado (`ConsultInspectionsListPage`
- lo hace para sus tres secciones, y `DeleteInspectionPage` fija
+ lo hace para sus tres secciones, y `VoidInspectionPage` fija
  `inspectionPerformed: true`). Nunca asumir el default del backend.
 4. Las estadísticas de `getInspectionStats` ya separan `totalArrivals`
  (todos los registros con `arrivalDate`) de `totalInspections` (sólo
@@ -262,12 +262,12 @@ Implicancias para los consumidores:
     (hover/foco) con Rango, Apellido y Nombre, más unidad/email como
     subtítulo. Si la inspección no tiene `inspectors` poblado muestra un
     guion neutro. Se usa en `ConsultInspectionsListPage` ("Todas las
-    inspecciones del sistema") y en `DeleteInspectionPage` (columna
+    inspecciones del sistema") y en `VoidInspectionPage` (columna
     "Inspector").
   - `<InspectorBadge email user />` — un solo badge, para usos sueltos.
   - `inspectorPlainLabel(email, user)` — string "Rango Apellido, Nombre"
     para contextos sin React (ej.: el `summaryHtml` de un Swal de
-    confirmación, donde el popover no funciona). En `DeleteInspectionPage`
+    confirmación, donde el popover no funciona). En `VoidInspectionPage`
     se usa `inspectorsPlainList()` armado sobre este helper para el
     diálogo de eliminación.
   - `userFullName(user)` — "Apellido, Nombre" puro, sin rango.
@@ -290,7 +290,7 @@ Implicancias para los consumidores:
   `GET /api/vesselInspections/paginated?inspectionDate=YYYY-MM-DD` lista
   sólo las inspecciones realizadas ese día. El service construye internamente
   el rango `[día 00:00, día siguiente 00:00)` en hora local del servidor.
-  Es el filtro que usa `DeleteInspectionPage` y puede combinarse con
+  Es el filtro que usa `VoidInspectionPage` y puede combinarse con
   `search` (OMI/nombre del buque) — ninguno de los dos es obligatorio.
 
 ## Ejemplos vivos en el repo
@@ -341,7 +341,7 @@ Implicancias para los consumidores:
   y `excludedEmails` para uso en multi-select (los inspectores ya
   agregados desaparecen del listado). Reusa los estilos
   `vessel-combobox*`.
-- `SICEN-front/src/pages/DeleteInspectionPage.jsx` — pantalla admin
+- `SICEN-front/src/pages/VoidInspectionPage.jsx` — pantalla admin
   ("ELIMINAR" del menú). Doble filtro opcional: OMI/nombre del buque
   (`search`) + fecha exacta (`inspectionDate`); ninguno es requerido. La
   tabla muestra Buque, Fecha de inspección, Puerto, Inspector (resuelto

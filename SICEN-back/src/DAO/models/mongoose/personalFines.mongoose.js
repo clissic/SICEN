@@ -1,5 +1,7 @@
 import { Schema, model } from "mongoose";
 import mongoosePaginate from "mongoose-paginate-v2";
+import { evidenceFileSchema, voidFields } from "./evidenceFile.schema.js";
+import { fineDatetimePlugin } from "./fineDatetime.plugin.js";
 
 /**
  * Multa personal: el objetivo es la persona física que cometió la infracción.
@@ -15,6 +17,7 @@ const schema = new Schema({
   fine_extra_amount: { type: Number },
   fine_author: { type: String, required: true },
   fine_proves: { type: [String], default: [] },
+  fine_proves_evidence: { type: [evidenceFileSchema], default: [] },
   fine_status: { type: String, default: "due" },
   /** Datos identificatorios de la persona infractora. */
   person_ci: { type: String, required: true, index: true },
@@ -28,8 +31,10 @@ const schema = new Schema({
   person_tel: { type: String },
   person_dir: { type: String },
   last_modified_by: { type: String, default: "S/M" },
+  ...voidFields,
 });
 
 schema.plugin(mongoosePaginate);
+schema.plugin(fineDatetimePlugin);
 
 export const PersonalFinesMongoose = model("personalFines", schema);

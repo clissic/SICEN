@@ -43,14 +43,6 @@ class PersonalFinesService {
     }
   }
 
-  async deleteOne(id) {
-    try {
-      return await personalFinesModel.deleteOne(id);
-    } catch (error) {
-      throw logger.error("Failed deleting personal fine by ID: " + error);
-    }
-  }
-
   async findByEmail(email) {
     try {
       return await personalFinesModel.findByEmail(email);
@@ -68,10 +60,11 @@ class PersonalFinesService {
     }
   }
 
-  async findOneAndDelete(query) {
+  async voidByNumber(fine_number, reason, user) {
     try {
-      return await personalFinesModel.findOneAndDelete(query);
+      return await personalFinesModel.voidByNumber(fine_number, reason, user);
     } catch (error) {
+      logger.error("Failed to void personal fine: " + error);
       throw error;
     }
   }

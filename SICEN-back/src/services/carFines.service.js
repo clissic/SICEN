@@ -42,6 +42,7 @@ class CarFinesService {
     fine_extra_amount,
     fine_author,
     fine_proves,
+    fine_proves_evidence,
     car_brand,
     car_model,
     car_reg_number,
@@ -65,6 +66,7 @@ class CarFinesService {
         fine_extra_amount,
         fine_author,
         fine_proves,
+        fine_proves_evidence,
         car_brand,
         car_model,
         car_reg_number,
@@ -78,14 +80,6 @@ class CarFinesService {
       return carFineCreated;
     } catch (error) {
       throw logger.error("Failed to create car fine: " + error);
-    }
-  }
-
-  async deleteOne(id) {
-    try {
-        return await carFinesModel.deleteOne(id)
-    } catch(error) {
-        throw logger.error("Failed deleting car fine by ID: " + error)
     }
   }
 
@@ -116,11 +110,11 @@ class CarFinesService {
     }
   }
   
-  async findOneAndDelete(query) {
+  async voidByNumber(fine_number, reason, user) {
     try {
-      const carFineDeleted = await carFinesModel.findOneAndDelete(query);
-      return carFineDeleted;
+      return await carFinesModel.voidByNumber(fine_number, reason, user);
     } catch (error) {
+      logger.error("Failed to void car fine: " + error);
       throw error;
     }
   }

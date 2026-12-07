@@ -726,9 +726,12 @@ export function updateVesselInspection(inspectionId, payload, pdfFile = null) {
   });
 }
 
-export function deleteVesselInspection(inspectionId) {
+export function voidVesselInspection(inspectionId, reason) {
   const enc = encodeURIComponent(String(inspectionId ?? "").trim());
-  return apiFetch(`/api/vesselInspections/${enc}`, { method: "DELETE" });
+  return apiFetch(`/api/vesselInspections/${enc}/void`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
 }
 
 /** Borra un archivo en Procedimientos (`relativePath` como en el listado). */
@@ -878,14 +881,17 @@ export function carFineUpdateWithProves(fine_number, fields, proveSlots) {
   });
 }
 
-export function carFineForDelete(fine_number) {
+export function carFineForVoid(fine_number) {
   return apiFetch(
-    `/api/carFines/findBy/number/delete?fine_number=${encodeURIComponent(fine_number)}`
+    `/api/carFines/findBy/number/void?fine_number=${encodeURIComponent(fine_number)}`
   );
 }
 
-export function carFineDelete(fine_number) {
-  return apiFetch(`/api/carFines/delete/${fine_number}`, { method: "GET" });
+export function carFineVoid(fine_number, reason) {
+  return apiFetch(`/api/carFines/void/${fine_number}`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
 }
 
 /* ============================== Multas de buques ============================== */
@@ -961,14 +967,17 @@ export function shipFineUpdateWithProves(fine_number, fields, proveSlots) {
   });
 }
 
-export function shipFineForDelete(fine_number) {
+export function shipFineForVoid(fine_number) {
   return apiFetch(
-    `/api/shipFines/findBy/number/delete?fine_number=${encodeURIComponent(fine_number)}`
+    `/api/shipFines/findBy/number/void?fine_number=${encodeURIComponent(fine_number)}`
   );
 }
 
-export function shipFineDelete(fine_number) {
-  return apiFetch(`/api/shipFines/delete/${fine_number}`, { method: "GET" });
+export function shipFineVoid(fine_number, reason) {
+  return apiFetch(`/api/shipFines/void/${fine_number}`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
 }
 
 /* ============================== Multas personales ============================== */
@@ -1044,15 +1053,16 @@ export function personalFineUpdateWithProves(fine_number, fields, proveSlots) {
   });
 }
 
-export function personalFineForDelete(fine_number) {
+export function personalFineForVoid(fine_number) {
   return apiFetch(
-    `/api/personalFines/findBy/number/delete?fine_number=${encodeURIComponent(fine_number)}`
+    `/api/personalFines/findBy/number/void?fine_number=${encodeURIComponent(fine_number)}`
   );
 }
 
-export function personalFineDelete(fine_number) {
-  return apiFetch(`/api/personalFines/delete/${fine_number}`, {
-    method: "GET",
+export function personalFineVoid(fine_number, reason) {
+  return apiFetch(`/api/personalFines/void/${fine_number}`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
   });
 }
 

@@ -2,10 +2,12 @@ import mongoose, { isValidObjectId } from "mongoose";
 import { VesselInspectionMongoose } from "../DAO/models/mongoose/vesselInspections.mongoose.js";
 import { VesselMongoose } from "../DAO/models/mongoose/vessels.mongoose.js";
 import { UserMongoose } from "../DAO/models/mongoose/users.mongoose.js";
+import { evidenceRecordForFile } from "../utils/evidenceHash.js";
 import {
   deleteStoredInspectionPdf,
   renameInspectionPdfByInspectionId,
 } from "../utils/inspectionPDFFiles.js";
+import { voidDocument, voidedFilter } from "../utils/voidRecord.js";
 
 /** Nombre canónico del state de usuario que habilita como inspector ERP. */
 const OSERP_STATE_NAME = "Oficial Supervisor por el Estado Rector de Puertos";
@@ -265,6 +267,7 @@ export async function createInspection(body, user, pdfFile = null) {
   const placeholder = await VesselInspectionMongoose.findOne({
     vesselId: payload.vesselId,
     arrivalDate: null,
+    voidedAt: null,
   }).exec();
 
   let doc;
@@ -309,6 +312,7 @@ export async function createInspection(body, user, pdfFile = null) {
       throw httpError("No se pudo guardar el PDF de la inspección.", 500);
     }
     doc.inspectionPDF = url;
+    doc.inspectionPDFEvidence = evidenceRecordForFile(pdfFile, url);
   }
 
   await doc.save();
@@ -388,6 +392,7 @@ export async function listInspectionsPaginated({
   inspectorEmail,
   inspectionDate,
   includePlaceholders = false,
+  voided = "exclude",
 } = {}) {
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(50, Math.max(1, Number(limit) || 10));
@@ -403,7 +408,7 @@ export async function listInspectionsPaginated({
     nextPage: null,
   };
 
-  const filter = {};
+  const filter = voidedFilter(voided);
 
   if (!includePlaceholders) {
     filter.arrivalDate = { $type: "date" };
@@ -544,6 +549,7 @@ export async function getInspectionStats({ year } = {}) {
   const inspections = await VesselInspectionMongoose.find(
     {
       arrivalDate: { $type: "date" },
+      voidedAt: null,
       $expr: { $eq: [{ $year: "$arrivalDate" }, y] },
     },
     {
@@ -748,7 +754,7 @@ export async function getInspectionStats({ year } = {}) {
  */
 export async function listInspectionYears() {
   const rows = await VesselInspectionMongoose.aggregate([
-    { $match: { arrivalDate: { $type: "date" } } },
+    { $match: { arrivalDate: { $type: "date" }, voidedAt: null } },
     { $group: { _id: { $year: "$arrivalDate" } } },
     { $project: { _id: 0, year: "$_id" } },
     { $sort: { year: -1 } },
@@ -787,6 +793,9 @@ export async function updateInspectionById(
   if (!existing) {
     throw httpError("Inspección no encontrada.", 404);
   }
+  if (existing.voidedAt) {
+    throw httpError("La inspección está anulada y no puede modificarse.", 409);
+  }
   const wasPerformed = Boolean(existing.inspectionPerformed);
   const partial = await buildInspectionPayload(body, { partial: true });
   Object.assign(existing, partial);
@@ -821,6 +830,7 @@ export async function updateInspectionById(
       throw httpError("No se pudo guardar el PDF de la inspección.", 500);
     }
     existing.inspectionPDF = url;
+    existing.inspectionPDFEvidence = evidenceRecordForFile(pdfFile, url);
   } else if (
     body &&
     (body.removeInspectionPDF === true || body.removeInspectionPDF === "true")
@@ -829,6 +839,7 @@ export async function updateInspectionById(
       deleteStoredInspectionPdf(existing.inspectionPDF);
     }
     existing.inspectionPDF = "";
+    existing.inspectionPDFEvidence = undefined;
   }
 
   existing.metadata = {
@@ -839,23 +850,25 @@ export async function updateInspectionById(
   return existing.toObject();
 }
 
-/**
- * Elimina una inspección por _id y, si tenía PDF asociado, también lo borra
- * del disco bajo `SICEN-back/storage/inspectionsERP/`.
- */
-export async function deleteInspectionById(inspectionId) {
+export async function voidInspectionById(inspectionId, reason, user) {
   const id = str(inspectionId);
   if (!isValidObjectId(id)) {
     throw httpError("Identificador de inspección no válido.", 400);
   }
-  const deleted = await VesselInspectionMongoose.findByIdAndDelete(id).exec();
-  if (!deleted) {
+  const existing = await VesselInspectionMongoose.findById(id)
+    .select("voidedAt")
+    .lean()
+    .exec();
+  if (!existing) {
     throw httpError("Inspección no encontrada.", 404);
   }
-  if (deleted.inspectionPDF) {
-    deleteStoredInspectionPdf(deleted.inspectionPDF);
+  const voided = existing.voidedAt
+    ? null
+    : await voidDocument(VesselInspectionMongoose, { _id: id }, reason, user);
+  if (!voided) {
+    throw httpError("La inspección ya estaba anulada.", 409);
   }
-  return { id };
+  return voided.toObject();
 }
 
 /** Re-exports para tests / debug, si se requieren. */

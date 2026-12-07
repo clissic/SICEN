@@ -47,19 +47,13 @@ shipFinesRouter.put(
 );
 
 shipFinesRouter.get(
-  "/findBy/number/delete",
+  "/findBy/number/void",
   ...adminGuarded,
-  shipFinesController.findByNumberAndRenderForDelete
+  shipFinesController.findByNumberAndRenderForVoid
 );
-shipFinesRouter.get(
-  "/delete/:fine_number",
+shipFinesRouter.post(
+  "/void/:fine_number",
   ...adminGuarded,
-  shipFinesController.findByNumberAndDelete
-);
-
-shipFinesRouter.delete(
-  "/:id",
-  ...adminGuarded,
-  shipFinesController.deleteOne
+  shipFinesController.voidByNumber
 );
 shipFinesRouter.get("/:id", ...guarded, shipFinesController.findById);

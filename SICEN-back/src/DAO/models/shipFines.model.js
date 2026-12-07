@@ -1,4 +1,5 @@
 import { logger } from "../../utils/logger.js";
+import { voidDocument, voidedFilter } from "../../utils/voidRecord.js";
 import { ShipFinesMongoose } from "./mongoose/shipFines.mongoose.js";
 
 export async function getNextShipFineNumber() {
@@ -14,7 +15,7 @@ export async function getNextShipFineNumber() {
 class ShipFinesModel {
   async getAll() {
     return ShipFinesMongoose.find(
-      {},
+      voidedFilter("exclude"),
       {
         _id: true,
         fine_number: true,
@@ -26,6 +27,9 @@ class ShipFinesModel {
         fine_author: true,
         fine_proves: true,
         fine_status: true,
+        voidedAt: true,
+        voidedBy: true,
+        voidReason: true,
         omi: true,
         ship_reg_number: true,
         flag: true,
@@ -54,6 +58,7 @@ class ShipFinesModel {
     fine_extra_amount,
     fine_author,
     fine_proves,
+    fine_proves_evidence,
     omi,
     ship_reg_number,
     flag,
@@ -72,6 +77,7 @@ class ShipFinesModel {
       fine_extra_amount,
       fine_author,
       fine_proves,
+      fine_proves_evidence,
       omi,
       ship_reg_number,
       flag,
@@ -84,14 +90,10 @@ class ShipFinesModel {
     return shipFineCreated;
   }
 
-  async deleteOne(id) {
-    return ShipFinesMongoose.deleteOne({ _id: id });
-  }
-
   async findByEmail(email) {
     try {
       const userFines = await ShipFinesMongoose.find(
-        { fine_author: email },
+        { fine_author: email, ...voidedFilter("exclude") },
         {
           _id: true,
           fine_number: true,
@@ -103,6 +105,9 @@ class ShipFinesModel {
           fine_author: true,
           fine_proves: true,
           fine_status: true,
+          voidedAt: true,
+          voidedBy: true,
+          voidReason: true,
           omi: true,
           ship_reg_number: true,
           flag: true,
@@ -139,18 +144,8 @@ class ShipFinesModel {
     }
   }
 
-  async findOneAndDelete(query) {
-    try {
-      const shipFineDeleted = await ShipFinesMongoose.findOneAndDelete(query);
-      if (!shipFineDeleted) {
-        throw new Error("No se encontró la multa de buque para eliminar");
-      }
-      return shipFineDeleted;
-    } catch (error) {
-      throw new Error(
-        `Error al eliminar la multa de buque: ${error.message}`
-      );
-    }
+  async voidByNumber(fine_number, reason, user) {
+    return voidDocument(ShipFinesMongoose, { fine_number }, reason, user);
   }
 }
 

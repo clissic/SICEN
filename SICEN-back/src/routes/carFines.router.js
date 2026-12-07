@@ -44,15 +44,13 @@ carFinesRouter.put(
 );
 
 carFinesRouter.get(
-  "/findBy/number/delete",
+  "/findBy/number/void",
   ...adminGuarded,
-  carFinesController.findByNumberAndRenderForDelete,
+  carFinesController.findByNumberAndRenderForVoid,
 );
-carFinesRouter.get(
-  "/delete/:fine_number",
+carFinesRouter.post(
+  "/void/:fine_number",
   ...adminGuarded,
-  carFinesController.findByNumberAndDelete,
+  carFinesController.voidByNumber
 );
-
-carFinesRouter.delete("/:id", ...adminGuarded, carFinesController.deleteOne);
 carFinesRouter.get("/:id", ...guarded, carFinesController.findById);

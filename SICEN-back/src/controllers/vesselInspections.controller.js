@@ -1,13 +1,14 @@
 import { logger } from "../utils/logger.js";
 import {
   createInspection,
-  deleteInspectionById,
   findInspectionById,
   getInspectionStats,
   listInspectionsPaginated,
   listInspectionYears,
   updateInspectionById,
+  voidInspectionById,
 } from "../services/vesselInspections.service.js";
+import { parseVoidReason, resolveVoidedMode } from "../utils/voidRecord.js";
 
 function handleError(res, e, fallbackMsg) {
   const code = e.status || e.statusCode || 500;
@@ -150,6 +151,7 @@ export const vesselInspectionsController = {
         inspectorEmail: effectiveInspectorEmail,
         inspectionDate,
         includePlaceholders: parseBoolFlag(includePlaceholders) === true,
+        voided: resolveVoidedMode(req.query?.voided, req.user),
       });
       return res.json({ ok: true, ...result });
     } catch (e) {
@@ -176,16 +178,27 @@ export const vesselInspectionsController = {
     }
   },
 
-  async remove(req, res) {
+  async voidOne(req, res) {
     try {
-      const result = await deleteInspectionById(req.params.id);
+      const parsed = parseVoidReason(req.body?.reason);
+      if (parsed.error) {
+        return res.status(400).json({ ok: false, msg: parsed.error });
+      }
+      const inspection = await voidInspectionById(
+        req.params.id,
+        parsed.reason,
+        req.user
+      );
+      logger.info(
+        `Inspección ${inspection._id} anulada por ${req.user?.email}.`
+      );
       return res.json({
         ok: true,
-        msg: "Inspección eliminada correctamente.",
-        deletedId: result.id,
+        msg: "Inspección anulada correctamente.",
+        inspection,
       });
     } catch (e) {
-      return handleError(res, e, "No se pudo eliminar la inspección.");
+      return handleError(res, e, "No se pudo anular la inspección.");
     }
   },
 };
