@@ -14,7 +14,8 @@
     "dev": "concurrently -n front,api -c cyan,magenta \"npm run dev:client\" \"npm run dev:server\"",
     "start": "node --import ./src/instrument.js ./src/app.js --mode PRODUCTION",
     "backfill:evidence": "node ./scripts/backfillEvidence.js",
-    "verify:custody": "node ./scripts/verifyCustodyChain.js"
+    "verify:custody": "node ./scripts/verifyCustodyChain.js",
+    "migrate:storage-s3": "node ./scripts/migrateLocalToS3.js"
   },
   "repository": {
     "type": "git",
@@ -34,6 +35,8 @@
   },
   "homepage": "https://github.com/clissic/SIGMU#readme",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.758.0",
+    "@aws-sdk/s3-request-presigner": "^3.758.0",
     "@sentry/node": "^11.12.0",
     "bcrypt": "^6.0.0",
     "commander": "^15.0.0",

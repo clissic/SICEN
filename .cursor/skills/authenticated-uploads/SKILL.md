@@ -57,12 +57,19 @@ La BD sigue guardando paths `/uploads/<type>/<filename>`; el helper
    con MIME IANA; Word 97–2003 (`.doc`) es `application/x-cfb` (OLE), no
    `application/msword`. `validateDocument` acepta ambos.
 
+## S3 / compatible
+
+Con `STORAGE_DRIVER=s3`, `GET /api/files/:type/:filename` redirige a una URL firmada
+(tras auth + roles) y registra view/download en custodia. Ver skill
+`evidence-s3-storage`. En `local` el flujo sigue siendo `sendFile` desde disco.
+
 ## Antipatrones
 
 - ❌ Servir `storage/` como estático público
 - ❌ `<img src="/uploads/avatars/...">` o iframe a `/api/files/...`
 - ❌ Wildcards Express 4 (`app.get("*")`) para el fallback SPA o files
 - ❌ Guardar el filename original en procedimientos (usar UUID)
+- ❌ URLs públicas del bucket o ACL abierta
 
 ## Template UI
 

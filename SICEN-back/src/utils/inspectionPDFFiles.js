@@ -65,6 +65,7 @@ function sanitizeInspectionIdForFilename(id) {
  */
 export function renameInspectionPdfByInspectionId(file, inspectionId) {
   if (!file?.filename) return null;
+  if (file.webUrl) return file.webUrl;
   ensureInspectionPdfsDirSync();
 
   const safeId = sanitizeInspectionIdForFilename(inspectionId);

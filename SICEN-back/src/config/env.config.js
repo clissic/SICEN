@@ -223,4 +223,51 @@ export default {
     Math.max(1, Number(process.env.AIS_SIGNAL_GAP_MINUTES) || 15),
     24 * 60
   ),
+  storageDriver: String(process.env.STORAGE_DRIVER || "local")
+    .trim()
+    .toLowerCase() === "s3"
+    ? "s3"
+    : "local",
+  s3Bucket: String(process.env.S3_BUCKET || "").trim(),
+  s3Region: String(process.env.S3_REGION || "us-east-1").trim() || "us-east-1",
+  s3Endpoint: String(process.env.S3_ENDPOINT || "").trim(),
+  s3ForcePathStyle: /^(1|true|yes)$/i.test(
+    String(process.env.S3_FORCE_PATH_STYLE || "").trim()
+  ),
+  s3AccessKeyId: String(process.env.S3_ACCESS_KEY_ID || "").trim(),
+  s3SecretAccessKey: String(process.env.S3_SECRET_ACCESS_KEY || "").trim(),
+  s3ServerSideEncryption: (() => {
+    const raw = String(process.env.S3_SERVER_SIDE_ENCRYPTION || "AES256")
+      .trim()
+      .toLowerCase();
+    if (raw === "none" || raw === "off" || raw === "false" || raw === "0") {
+      return "none";
+    }
+    if (raw === "aws:kms" || raw === "kms") return "aws:kms";
+    return "AES256";
+  })(),
+  s3KmsKeyId: String(
+    process.env.KMS_KEY_ID || process.env.S3_KMS_KEY_ID || ""
+  ).trim(),
+  s3SendChecksum: !/^(0|false|no)$/i.test(
+    String(process.env.S3_SEND_CHECKSUM || "true").trim()
+  ),
+  s3SignedUrlTtlSeconds: Math.min(
+    Math.max(600, Number(process.env.S3_SIGNED_URL_TTL_SECONDS) || 900),
+    900
+  ),
+  storageUploadsPerUserPerDay: Math.min(
+    Math.max(1, Number(process.env.STORAGE_UPLOADS_PER_USER_PER_DAY) || 100),
+    10_000
+  ),
 };
+
+if (
+  String(process.env.STORAGE_DRIVER || "local").trim().toLowerCase() === "s3" &&
+  !String(process.env.S3_BUCKET || "").trim()
+) {
+  console.error(
+    "[SICEN-back] STORAGE_DRIVER=s3 requiere S3_BUCKET (y conviene S3_REGION; default us-east-1). Con endpoint propio (MinIO/Garage) también definí S3_ENDPOINT y S3_FORCE_PATH_STYLE=true."
+  );
+  process.exit(1);
+}

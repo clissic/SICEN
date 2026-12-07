@@ -260,7 +260,28 @@ Esto instala `pip-audit` temporalmente dentro del contenedor y escanea las libre
 2. **Mongo Atlas** (`MONGO_URI` con esquema `mongodb+srv` y el host del cluster, más `MONGO_USER` / `MONGO_PASSWORD`; no pegues credenciales en la URI).
 3. **Volumen persistente** para `SICEN-back/storage` (avatares, multas, PDFs de inspecciones).
 4. **Reinicio automático** (`restart: unless-stopped` ya configurado en `docker-compose.yml`).
-5. **Backups periódicos** de MongoDB y del volumen `storage/`.
+5. **Backups periódicos** de MongoDB y del volumen `storage/` (o del bucket S3 / compatible).
+
+### Almacenamiento de evidencia (local o S3 / compatible)
+
+Por defecto **`STORAGE_DRIVER=local`**: los archivos siguen en `SICEN-back/storage/` y se sirven autenticados por `GET /api/files/...` (sin AWS).
+
+Con **`STORAGE_DRIVER=s3`** el back usa `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`:
+
+- Bucket **privado**; subida proxied por la API; descarga con **URL firmada** (10–15 min) y registro en la cadena de custodia.
+- Key del objeto: `propósito/userId/YYYY/MM/DD/uuid.ext` (nunca el nombre que manda el usuario). Mongo guarda solo metadatos (+ SHA-256).
+- Cifrado: `S3_SERVER_SIDE_ENCRYPTION=AES256` (SSE-S3), `aws:kms` (+ `KMS_KEY_ID`) o `none` si el compatible no soporta SSE. `S3_SEND_CHECKSUM=false` si no hay `ChecksumSHA256`; el SHA-256 propio siempre se calcula.
+- Endpoint propio: `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE=true`, `S3_REGION` (MinIO, Garage, etc.). Ver variables en `SICEN-back/.env.example`.
+- Migración local→S3 (dry-run): `cd SICEN-back && npm run migrate:storage-s3` (`STORAGE_MIGRATE_APPLY=true` para escribir). No correr contra producción sin respaldo.
+- Ejemplo autoalojado (credenciales falsas): `docker-compose.s3-example.yml` (aparte del compose principal). **Respaldo cifrado fuera del host** recomendado.
+
+**El día del deploy (AWS o compatible), Joaquín debería:**
+
+1. Crear un bucket privado (Block Public Access) y exigir TLS en la bucket policy.
+2. Activar **Versioning** y, si aplica, **Object Lock** en modo *governance* (conserva versiones previas / anuladas).
+3. Cifrado SSE-S3 o SSE-KMS; IAM mínimo: `s3:PutObject`, `GetObject`, `HeadObject`, `DeleteObject` (solo si hace falta) sobre ese bucket; sin claves en el repo.
+4. Variables `STORAGE_DRIVER=s3`, `S3_BUCKET`, `S3_REGION`, credenciales vía rol IAM o env; con MinIO/Garage, `S3_ENDPOINT` + path-style.
+5. Costo orientativo AWS S3 (orden de magnitud, región típica): almacenamiento ~USD 0,023/GB-mes + requests baratos a bajo volumen; un prefijo de evidencias de pocos GB suele quedar en **centavos a pocos dólares/mes**. Un MinIO/Garage en el mismo host suma sobre todo disco y ops, no tarifa de API.
 
 Para el perfil demo (con `mongo` local), activá el servicio con `--profile demo`. En producción, comentá la línea `depends_on` en el servicio `back` si no usás el contenedor `mongo`.
 

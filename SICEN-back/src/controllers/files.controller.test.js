@@ -20,6 +20,21 @@ vi.mock("../utils/custodyAudit.js", () => ({
   recordCustody: vi.fn(async () => null),
 }));
 
+vi.mock("../services/storedFiles.service.js", () => ({
+  findStoredFileByPurposeLeaf: vi.fn(async () => null),
+  legacyObjectKey: (purpose, leaf) => `${purpose}/${leaf}`,
+}));
+
+vi.mock("../services/storage/storage.service.js", () => ({
+  isS3Driver: vi.fn(() => false),
+  getStorageDriver: vi.fn(() => ({
+    name: "local",
+    exists: vi.fn(async () => false),
+    getAbsolutePath: vi.fn(async () => null),
+  })),
+  getSignedDownloadUrlForKey: vi.fn(async () => null),
+}));
+
 // Mocks de los directorios (usando paths inline para evitar hoisting issues)
 vi.mock("../utils/avatarFiles.js", async () => {
   const p = await import("path");

@@ -7,6 +7,7 @@ import {
 } from "../utils/shipFineProveFiles.js";
 import { attachEvidenceOrRespond } from "../utils/evidenceHash.js";
 import { validateJpeg } from "../utils/fileValidation.js";
+import { commitUploadedFilesOrRespond } from "../services/storedFiles.service.js";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_FILES = 3;
@@ -74,6 +75,18 @@ export function uploadShipFineProves(req, res, next) {
     ) {
       return;
     }
+    if (
+      uploadedFiles.length > 0 &&
+      !(await commitUploadedFilesOrRespond(
+        uploadedFiles,
+        "shipFineProves",
+        req.user,
+        res,
+        MAX_BYTES
+      ))
+    ) {
+      return;
+    }
 
     next();
   });
@@ -118,6 +131,18 @@ export function uploadShipFineProveSlots(req, res, next) {
     if (
       slotFiles.length > 0 &&
       !(await attachEvidenceOrRespond(slotFiles, req.user?.email, res))
+    ) {
+      return;
+    }
+    if (
+      slotFiles.length > 0 &&
+      !(await commitUploadedFilesOrRespond(
+        slotFiles,
+        "shipFineProves",
+        req.user,
+        res,
+        MAX_BYTES
+      ))
     ) {
       return;
     }
