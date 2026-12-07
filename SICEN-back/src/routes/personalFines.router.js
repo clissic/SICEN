@@ -59,20 +59,14 @@ personalFinesRouter.put(
 );
 
 personalFinesRouter.get(
-  "/findBy/number/delete",
+  "/findBy/number/void",
   ...adminGuarded,
-  personalFinesController.findByNumberAndRenderForDelete
+  personalFinesController.findByNumberAndRenderForVoid
 );
-personalFinesRouter.get(
-  "/delete/:fine_number",
+personalFinesRouter.post(
+  "/void/:fine_number",
   ...adminGuarded,
-  personalFinesController.findByNumberAndDelete
-);
-
-personalFinesRouter.delete(
-  "/:id",
-  ...adminGuarded,
-  personalFinesController.deleteOne
+  personalFinesController.voidByNumber
 );
 personalFinesRouter.get(
   "/:id",

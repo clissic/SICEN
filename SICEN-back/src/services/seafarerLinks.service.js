@@ -454,8 +454,11 @@ export async function requestSkipperLink(
   const identityDocument = {
     storedName: identityFile.filename,
     originalName: str(identityFile.originalname) || identityFile.filename,
-    mimeType: str(identityFile.mimetype) || "",
-    size: Number(identityFile.size) || 0,
+    mimeType: identityFile.evidence?.mimeType || str(identityFile.mimetype) || "",
+    size: identityFile.evidence?.sizeBytes ?? (Number(identityFile.size) || 0),
+    sha256: identityFile.evidence?.sha256 || "",
+    uploadedBy: identityFile.evidence?.uploadedBy || "",
+    uploadedAt: identityFile.evidence?.uploadedAt || null,
   };
 
   let request;

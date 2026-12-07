@@ -6,7 +6,17 @@ import {
   deleteStoredProveFiles,
   renameProveFilesByFineNumber,
 } from "../utils/carFineProveFiles.js";
+import {
+  evidenceRecordsAfterSlotUpdate,
+  evidenceRecordsForFiles,
+} from "../utils/evidenceHash.js";
 import { logger } from "../utils/logger.js";
+import {
+  omitServerManagedFields,
+  parseVoidReason,
+  resolveVoidedMode,
+  voidedFilter,
+} from "../utils/voidRecord.js";
 import CarFineDTO from "./DTO/carFine.dto.js";
 
 class CarFinesController {
@@ -168,6 +178,10 @@ class CarFinesController {
 
       const fine_number = await carFinesServices.getNextFineNumber();
       fine_proves = renameProveFilesByFineNumber(uploadedFiles, fine_number);
+      const fine_proves_evidence = evidenceRecordsForFiles(
+        uploadedFiles,
+        fine_proves
+      );
 
       const carFineDTO = new CarFineDTO(
         fine_number,
@@ -187,7 +201,10 @@ class CarFinesController {
         owner_dir,
         last_modified_by,
       );
-      const carFineCreated = await carFinesServices.create(carFineDTO);
+      const carFineCreated = await carFinesServices.create({
+        ...carFineDTO,
+        fine_proves_evidence,
+      });
       logger.info(`Car fine: ${JSON.stringify(carFineCreated)} created by ${fine_author}`);
       if (carFineCreated) {
         const _id = req.user._id;
@@ -282,7 +299,9 @@ class CarFinesController {
         page: parseInt(currentPage, 10) || 1,
       };
 
-      const mongooseFilter = {};
+      const mongooseFilter = voidedFilter(
+        resolveVoidedMode(req.query.voided, req.user)
+      );
       if (fine_number) {
         mongooseFilter.fine_number = fine_number;
       }
@@ -335,6 +354,9 @@ class CarFinesController {
         fine_author: fine.fine_author,
         fine_proves: fine.fine_proves,
         fine_status: fine.fine_status,
+        voidedAt: fine.voidedAt,
+        voidedBy: fine.voidedBy,
+        voidReason: fine.voidReason,
         car_brand: fine.car_brand,
         car_model: fine.car_model,
         car_reg_number: fine.car_reg_number,
@@ -381,37 +403,16 @@ class CarFinesController {
     }
   }
 
-  async deleteOne(req, res) {
-    try {
-      const { id } = req.params;
-      const carFineDeleted = await carFinesServices.deleteOne(id);
-      if (carFineDeleted) {
-        return res.status(200).json({
-          status: "success",
-          msg: "Car fine deleted",
-          payload: carFineDeleted,
-        });
-      } else {
-        return res.status(404).json({
-          status: "failed",
-          msg: "Car fine to delete not found",
-          payload: {},
-        });
-      }
-    } catch (e) {
-      logger.error("Error on carFinesController.deleteOne: " + e);
-      return res.status(500).json({
-        status: "error",
-        msg: "Server error",
-        payload: [],
-      });
-    }
-  }
-
   async findByNumberAndRenderForUpdate(req, res) {
     try {
       const { fine_number } = req.query;
       const carFine = await carFinesServices.findByNumber(fine_number);
+      if (carFine?.voidedAt) {
+        return res.status(409).json({
+          ok: false,
+          msg: `La multa N°${fine_number} está anulada y no puede modificarse.`,
+        });
+      }
       if (carFine) {
         return res.status(200).json({ ok: true, carFine });
       }
@@ -432,7 +433,10 @@ class CarFinesController {
   async findByNumberAndUpdate(req, res) {
     const user = req.user;
     const { fine_number } = req.params;
-    const updatedCarFine = { ...req.query, ...req.body };
+    const updatedCarFine = omitServerManagedFields({
+      ...req.query,
+      ...req.body,
+    });
     delete updatedCarFine.fine_number;
     delete updatedCarFine.prove_slot_1_action;
     delete updatedCarFine.prove_slot_2_action;
@@ -470,15 +474,22 @@ class CarFinesController {
       .map((f) => `${"/uploads/carFineProves/"}${f.filename}`);
 
     try {
+      const current = await carFinesServices.findByNumber(fine_number);
+      if (!current) {
+        deleteStoredProveFiles(cleanupFiles);
+        return res.status(404).json({
+          ok: false,
+          msg: `La multa N°${fine_number} no fue encontrada.`,
+        });
+      }
+      if (current.voidedAt) {
+        deleteStoredProveFiles(cleanupFiles);
+        return res.status(409).json({
+          ok: false,
+          msg: `La multa N°${fine_number} está anulada y no puede modificarse.`,
+        });
+      }
       if (hasProveChanges) {
-        const current = await carFinesServices.findByNumber(fine_number);
-        if (!current) {
-          deleteStoredProveFiles(cleanupFiles);
-          return res.status(404).json({
-            ok: false,
-            msg: `La multa N°${fine_number} no fue encontrada.`,
-          });
-        }
         const finalUrls = applyProveUpdatesForFine({
           existingProves: Array.isArray(current.fine_proves)
             ? current.fine_proves
@@ -490,13 +501,22 @@ class CarFinesController {
           fineNumber: fine_number,
         });
         updatedCarFine.fine_proves = finalUrls;
+        updatedCarFine.fine_proves_evidence = evidenceRecordsAfterSlotUpdate({
+          existingProves: Array.isArray(current.fine_proves)
+            ? current.fine_proves
+            : [],
+          existingEvidence: current.fine_proves_evidence ?? [],
+          slotActions,
+          slotFiles: filesBySlot,
+          finalUrls,
+        });
         cleanupFiles = [];
       } else {
         delete updatedCarFine.fine_proves;
       }
 
       const carFine = await carFinesServices.findOneAndUpdate(
-        { fine_number },
+        { fine_number, voidedAt: null },
         updatedCarFine
       );
       if (carFine) {
@@ -530,7 +550,7 @@ class CarFinesController {
     }
   }
 
-  async findByNumberAndRenderForDelete(req, res) {
+  async findByNumberAndRenderForVoid(req, res) {
     try {
       const { fine_number } = req.query;
       const carFine = await carFinesServices.findByNumber(fine_number);
@@ -543,7 +563,7 @@ class CarFinesController {
       });
     } catch (e) {
       logger.error(
-        "Error on userController.findByNumberAndRenderForDelete: " + e
+        "Error on carFinesController.findByNumberAndRenderForVoid: " + e
       );
       return res
         .status(500)
@@ -560,8 +580,12 @@ class CarFinesController {
       const [total, dismissed] = await Promise.all([
         CarFinesMongoose.countDocuments({
           fine_status: { $ne: "dismissed" },
+          voidedAt: null,
         }),
-        CarFinesMongoose.countDocuments({ fine_status: "dismissed" }),
+        CarFinesMongoose.countDocuments({
+          fine_status: "dismissed",
+          voidedAt: null,
+        }),
       ]);
       return res.status(200).json({
         status: "success",
@@ -593,7 +617,7 @@ class CarFinesController {
           ? Math.min(Math.floor(rawLimit), 50)
           : 10;
 
-      const baseMatch = { fine_status: { $ne: "dismissed" } };
+      const baseMatch = { fine_status: { $ne: "dismissed" }, voidedAt: null };
 
       const buildGroupedAggregation = (field, emptyLabel) => [
         { $match: baseMatch },
@@ -662,43 +686,46 @@ class CarFinesController {
     }
   }
 
-  async findByNumberAndDelete(req, res) {
+  async voidByNumber(req, res) {
     const user = req.user;
-    const { fine_number } = req.params;
+    const fineNumber = Number(req.params.fine_number);
+    if (!Number.isInteger(fineNumber) || fineNumber <= 0) {
+      return res
+        .status(400)
+        .json({ ok: false, msg: "El número de multa no es válido." });
+    }
+    const parsed = parseVoidReason(req.body?.reason);
+    if (parsed.error) {
+      return res.status(400).json({ ok: false, msg: parsed.error });
+    }
     try {
-      const carFineDeleted = await carFinesServices.findOneAndDelete({
-        fine_number,
-      });
-      if (carFineDeleted) {
-        const provesToDelete = Array.isArray(carFineDeleted.fine_proves)
-          ? carFineDeleted.fine_proves
-          : carFineDeleted.fine_proves
-            ? [carFineDeleted.fine_proves]
-            : [];
-        deleteStoredProveFiles(provesToDelete);
-        logger.info(
-          `Multa N° ${fine_number} eliminada con éxito por ${user.rank} ${user.first_name} ${user.last_name} (${user.email}).`
-        );
-        return res.status(200).json({
-          ok: true,
-          msg: `Multa N°${fine_number} eliminada correctamente.`,
+      const current = await carFinesServices.findByNumber(fineNumber);
+      if (!current) {
+        return res.status(404).json({
+          ok: false,
+          msg: `La multa N°${fineNumber} no fue encontrada.`,
         });
       }
-      logger.info(
-        `No se encontró la multa con el N° ${fine_number} por ${user.rank} ${user.first_name} ${user.last_name}.`
-      );
-      return res.status(404).json({
-        ok: false,
-        msg: `La multa N°${fine_number} no fue encontrada.`,
+      const voided = current.voidedAt
+        ? null
+        : await carFinesServices.voidByNumber(fineNumber, parsed.reason, user);
+      if (!voided) {
+        return res.status(409).json({
+          ok: false,
+          msg: `La multa N°${fineNumber} ya estaba anulada.`,
+        });
+      }
+      logger.info(`Multa N° ${fineNumber} anulada por ${user.email}.`);
+      return res.status(200).json({
+        ok: true,
+        msg: `Multa N°${fineNumber} anulada correctamente.`,
+        payload: voided,
       });
     } catch (error) {
-      logger.error(
-        `Error de servidor al eliminar la multa N° ${fine_number} por ${user.rank} ${user.first_name} ${user.last_name}:`,
-        error
-      );
+      logger.error(`Error al anular la multa N° ${fineNumber}: ` + error);
       return res.status(500).json({
         ok: false,
-        msg: `La multa N°${fine_number} no pudo ser eliminada por un error del servidor.`,
+        msg: `La multa N°${fineNumber} no pudo ser anulada por un error del servidor.`,
       });
     }
   }

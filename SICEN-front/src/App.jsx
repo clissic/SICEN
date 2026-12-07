@@ -45,14 +45,14 @@ import { ResetPasswordPage } from "./pages/ResetPasswordPage.jsx";
 import { ShipFinesMenuPage } from "./pages/ShipFinesMenuPage.jsx";
 import { ShipFineFormPage } from "./pages/ShipFineFormPage.jsx";
 import { AllShipFinesPage } from "./pages/AllShipFinesPage.jsx";
-import { DeleteShipFinePage } from "./pages/DeleteShipFinePage.jsx";
+import { VoidShipFinePage } from "./pages/VoidShipFinePage.jsx";
 import { PersonalFinesMenuPage } from "./pages/PersonalFinesMenuPage.jsx";
 import { PersonalFineFormPage } from "./pages/PersonalFineFormPage.jsx";
 import { AllPersonalFinesPage } from "./pages/AllPersonalFinesPage.jsx";
-import { DeletePersonalFinePage } from "./pages/DeletePersonalFinePage.jsx";
+import { VoidPersonalFinePage } from "./pages/VoidPersonalFinePage.jsx";
 import { FinesManagementPage } from "./pages/FinesManagementPage.jsx";
 import { UpdateCarFinePage } from "./pages/UpdateCarFinePage.jsx";
-import { DeleteCarFinePage } from "./pages/DeleteCarFinePage.jsx";
+import { VoidCarFinePage } from "./pages/VoidCarFinePage.jsx";
 import { ToolsMenuPage } from "./pages/ToolsMenuPage.jsx";
 import { ToolEmbedPage } from "./pages/ToolEmbedPage.jsx";
 import { UsersMenuPage } from "./pages/UsersMenuPage.jsx";
@@ -66,7 +66,7 @@ import { EstadoRectorPuertosPage } from "./pages/EstadoRectorPuertosPage.jsx";
 import { CentinelaPage } from "./pages/CentinelaPage.jsx";
 import { InspectionsMenuPage } from "./pages/InspectionsMenuPage.jsx";
 import { ConsultInspectionsListPage } from "./pages/ConsultInspectionsListPage.jsx";
-import { DeleteInspectionPage } from "./pages/DeleteInspectionPage.jsx";
+import { VoidInspectionPage } from "./pages/VoidInspectionPage.jsx";
 import { InspectionsPlaceholderPage } from "./pages/InspectionsPlaceholderPage.jsx";
 import { CreateInspectionPage } from "./pages/CreateInspectionPage.jsx";
 import { OserpMenuPage } from "./pages/OserpMenuPage.jsx";
@@ -445,10 +445,10 @@ export default function App() {
         }
       />
       <Route
-        path="/multas/buques/eliminar"
+        path="/multas/buques/anular"
         element={
           <ProtectedRoute>
-            <DeleteShipFinePage />
+            <VoidShipFinePage />
           </ProtectedRoute>
         }
       />
@@ -477,10 +477,10 @@ export default function App() {
         }
       />
       <Route
-        path="/multas/personales/eliminar"
+        path="/multas/personales/anular"
         element={
           <ProtectedRoute>
-            <DeletePersonalFinePage />
+            <VoidPersonalFinePage />
           </ProtectedRoute>
         }
       />
@@ -517,10 +517,10 @@ export default function App() {
         }
       />
       <Route
-        path="/multas/vehiculos/eliminar"
+        path="/multas/vehiculos/anular"
         element={
           <ProtectedRoute>
-            <DeleteCarFinePage />
+            <VoidCarFinePage />
           </ProtectedRoute>
         }
       />
@@ -565,10 +565,10 @@ export default function App() {
         }
       />
       <Route
-        path="/estado-rector-puertos/inspecciones/eliminar"
+        path="/estado-rector-puertos/inspecciones/anular"
         element={
           <ProtectedRoute admin>
-            <DeleteInspectionPage />
+            <VoidInspectionPage />
           </ProtectedRoute>
         }
       />

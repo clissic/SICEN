@@ -52,6 +52,7 @@ RUN npm ci --omit=dev && npm cache clean --force \
   && apk del python3 make g++
 
 COPY SICEN-back/src ./src
+COPY SICEN-back/scripts ./scripts
 
 # Vite 8 outDir: /repo/SICEN-back/public (no dist/)
 COPY --from=frontend-builder /repo/SICEN-back/public ./public

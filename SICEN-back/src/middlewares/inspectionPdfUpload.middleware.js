@@ -5,6 +5,7 @@ import {
   INSPECTION_PDFS_DIR,
   ensureInspectionPdfsDirSync,
 } from "../utils/inspectionPDFFiles.js";
+import { attachEvidenceOrRespond } from "../utils/evidenceHash.js";
 import { validatePdf } from "../utils/fileValidation.js";
 
 const MAX_BYTES = 1 * 1024 * 1024; // 1 MB
@@ -67,6 +68,10 @@ export function uploadInspectionPdf(req, res, next) {
         ok: false,
         msg: "El archivo no es un PDF válido.",
       });
+    }
+
+    if (!(await attachEvidenceOrRespond([req.file], req.user?.email, res))) {
+      return;
     }
 
     next();

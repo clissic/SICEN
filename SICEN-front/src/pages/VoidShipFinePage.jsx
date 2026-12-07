@@ -1,27 +1,23 @@
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
-import { carFineDelete, carFineForDelete } from "../api/client.js";
+import { shipFineForVoid, shipFineVoid } from "../api/client.js";
 import { ErrorAlert } from "../components/ErrorAlert.jsx";
-import { CarFineCard } from "../components/CarFineCard.jsx";
 import { CarFineProveViewer } from "../components/CarFineProveViewer.jsx";
 import { Layout } from "../components/Layout.jsx";
+import { VoidReasonModal } from "../components/VoidReasonModal.jsx";
+import { ShipFineCard } from "../components/ShipFineCard.jsx";
 import { formatPlate } from "../utils/carFineFormatters.js";
-import {
-  confirmDelete,
-  escapeHtml,
-  notifyDeleteError,
-  notifyDeleteSuccess,
-} from "../utils/confirmDelete.js";
 import { preventNegativeNumberKeys } from "../utils/nonNegativeNumberInput.js";
 
-export function DeleteCarFinePage() {
+export function VoidShipFinePage() {
   const [num, setNum] = useState("");
   const [preview, setPreview] = useState(null);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [searching, setSearching] = useState(false);
   const [viewer, setViewer] = useState(null);
-  const [deleting, setDeleting] = useState(false);
+  const [voiding, setVoiding] = useState(false);
+  const [voidOpen, setVoidOpen] = useState(false);
 
   const closeViewer = useCallback(() => setViewer(null), []);
   const stepViewer = useCallback((delta) => {
@@ -41,12 +37,12 @@ export function DeleteCarFinePage() {
     setPreview(null);
     setSearching(true);
     try {
-      const data = await carFineForDelete(num);
-      if (!data.ok || !data.carFine) {
+      const data = await shipFineForVoid(num);
+      if (!data.ok || !data.shipFine) {
         setErr(data.msg || "No se encontró la multa.");
         return;
       }
-      setPreview(data.carFine);
+      setPreview(data.shipFine);
     } catch (ex) {
       setErr(ex.message);
     } finally {
@@ -54,43 +50,19 @@ export function DeleteCarFinePage() {
     }
   }
 
-  async function handleDelete() {
-    if (!preview) return;
-    const plate = formatPlate(preview.car_reg_number);
-    const article = preview.fine_article
-      ? `Art. ${preview.fine_article}`
-      : "";
-    const result = await confirmDelete({
-      resource: "multa",
-      summaryHtml: `
-        <p class="mb-2">
-          Se eliminará la siguiente multa vehicular:
-        </p>
-        <ul class="mb-2 ps-3">
-          <li>N° de multa: <strong>${escapeHtml(preview.fine_number)}</strong></li>
-          ${plate ? `<li>Matrícula: <strong>${escapeHtml(plate)}</strong></li>` : ""}
-          ${article ? `<li>${escapeHtml(article)}</li>` : ""}
-        </ul>
-      `,
-      extraNote: "También se borrarán las fotos de prueba asociadas.",
-    });
-    if (!result.isConfirmed) return;
-
-    setDeleting(true);
+  async function handleVoid(reason) {
+    setVoiding(true);
     setErr("");
     try {
-      const data = await carFineDelete(preview.fine_number);
+      const data = await shipFineVoid(preview.fine_number, reason);
+      setVoidOpen(false);
       setPreview(null);
       setNum("");
       setMsg(
-        data.msg ||
-          `Multa N° ${preview.fine_number} eliminada correctamente.`,
+        data.msg || `Multa N° ${preview.fine_number} anulada correctamente.`,
       );
-      await notifyDeleteSuccess(data.msg);
-    } catch (ex) {
-      await notifyDeleteError(ex, "No se pudo eliminar la multa.");
     } finally {
-      setDeleting(false);
+      setVoiding(false);
     }
   }
 
@@ -98,10 +70,10 @@ export function DeleteCarFinePage() {
     <Layout>
       <div className="container-lg py-4">
         <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-          <h3 className="m-0">Eliminar multa</h3>
+          <h3 className="m-0">Anular multa de buque</h3>
           <Link
             className="btn btn-outline-secondary btn-sm"
-            to="/multas/vehiculos"
+            to="/multas/buques"
           >
             Volver
           </Link>
@@ -115,11 +87,11 @@ export function DeleteCarFinePage() {
               autoComplete="off"
             >
               <div className="col-12 col-sm-6">
-                <label className="form-label" htmlFor="delete_car_fine_number">
+                <label className="form-label" htmlFor="void_ship_fine_number">
                   N° multa
                 </label>
                 <input
-                  id="delete_car_fine_number"
+                  id="void_ship_fine_number"
                   className="form-control"
                   type="number"
                   min={0}
@@ -172,52 +144,69 @@ export function DeleteCarFinePage() {
 
         {preview ? (
           <>
-            <CarFineCard
+            <ShipFineCard
               fine={preview}
               onOpenProve={(info) => setViewer(info)}
             />
 
-            <div className="alert alert-warning py-2 mt-3 mb-2 d-flex align-items-center gap-2">
-              <i className="bi bi-exclamation-triangle-fill" aria-hidden />
-              <span>
-                Revisá los datos antes de eliminar. La acción no se puede
-                deshacer.
-              </span>
-            </div>
+            {preview.voidedAt ? null : (
+              <>
+                <div className="alert alert-warning py-2 mt-3 mb-2 d-flex align-items-center gap-2">
+                  <span className="material-symbols-outlined" aria-hidden>
+                    warning
+                  </span>
+                  <span>
+                    Revisá los datos antes de anular. La multa y sus pruebas
+                    se conservan, pero no se puede volver a activar desde la
+                    aplicación.
+                  </span>
+                </div>
 
-            <div className="d-flex justify-content-end">
-              <button
-                type="button"
-                className="btn btn-danger d-inline-flex align-items-center gap-2"
-                onClick={handleDelete}
-                disabled={deleting}
-                aria-busy={deleting}
-              >
-                {deleting ? (
-                  <>
-                    <span
-                      className="spinner-border spinner-border-sm"
-                      role="status"
-                      aria-hidden
-                      style={{
-                        width: "1em",
-                        height: "1em",
-                        borderWidth: "0.15em",
-                      }}
-                    />
-                    <span>Eliminando…</span>
-                  </>
-                ) : (
-                  <>
-                    <i className="bi bi-trash3" aria-hidden />
-                    <span>ELIMINAR</span>
-                  </>
-                )}
-              </button>
-            </div>
+                <div className="d-flex justify-content-end">
+                  <button
+                    type="button"
+                    className="btn btn-danger d-inline-flex align-items-center gap-2"
+                    onClick={() => setVoidOpen(true)}
+                  >
+                    <span className="material-symbols-outlined" aria-hidden>
+                      block
+                    </span>
+                    <span>ANULAR</span>
+                  </button>
+                </div>
+              </>
+            )}
           </>
         ) : null}
       </div>
+
+      <VoidReasonModal
+        open={voidOpen}
+        title="Anular multa de buque"
+        summary={
+          preview ? (
+            <ul className="mb-3 ps-3">
+              <li>
+                N° de multa: <strong>{preview.fine_number}</strong>
+              </li>
+              {preview.ship_reg_number ? (
+                <li>
+                  Matrícula: <strong>{formatPlate(preview.ship_reg_number)}</strong>
+                </li>
+              ) : null}
+              {preview.omi ? (
+                <li>
+                  N° OMI: <strong>{preview.omi}</strong>
+                </li>
+              ) : null}
+              {preview.fine_article ? <li>Art. {preview.fine_article}</li> : null}
+            </ul>
+          ) : null
+        }
+        saving={voiding}
+        onClose={() => setVoidOpen(false)}
+        onConfirm={handleVoid}
+      />
 
       <CarFineProveViewer
         viewer={viewer}

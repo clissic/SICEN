@@ -316,8 +316,11 @@ export async function requestVesselAdmin(
   const proofDocument = {
     storedName: proofFile.filename,
     originalName: str(proofFile.originalname) || proofFile.filename,
-    mimeType: str(proofFile.mimetype) || "",
-    size: Number(proofFile.size) || 0,
+    mimeType: proofFile.evidence?.mimeType || str(proofFile.mimetype) || "",
+    size: proofFile.evidence?.sizeBytes ?? (Number(proofFile.size) || 0),
+    sha256: proofFile.evidence?.sha256 || "",
+    uploadedBy: proofFile.evidence?.uploadedBy || "",
+    uploadedAt: proofFile.evidence?.uploadedAt || null,
   };
 
   let request;

@@ -1,5 +1,6 @@
 import { Schema, model } from "mongoose";
 import mongoosePaginate from "mongoose-paginate-v2";
+import { evidenceFileSchema, voidFields } from "./evidenceFile.schema.js";
 
 /**
  * Deficiencia detectada durante una inspección de buque.
@@ -67,6 +68,7 @@ const schema = new Schema(
      * y se sube a través del middleware `uploadInspectionPdf` (multipart).
      */
     inspectionPDF: { type: String, default: "", trim: true },
+    inspectionPDFEvidence: { type: evidenceFileSchema, default: undefined },
     /** Deficiencias detectadas durante la inspección. */
     deficiencies: { type: [deficiencySchema], default: [] },
     /**
@@ -78,6 +80,7 @@ const schema = new Schema(
      * la colección `users`.
      */
     inspectors: { type: [String], default: [] },
+    ...voidFields,
 
     metadata: {
       createdBy: { type: String, default: "" },

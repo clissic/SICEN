@@ -5,6 +5,10 @@ description: Implementa la confirmación y feedback de cualquier eliminación de
 
 # Patrón de eliminación de registros en SICEN
 
+> Multas (vehículos, buques, personales) e inspecciones **no se eliminan**: se
+> anulan con motivo. Ver el skill `evidence-integrity-pattern`. Este patrón
+> aplica al resto de los registros.
+
 Cualquier flujo que elimine un registro de la base de datos en SICEN
 **debe** confirmarse mediante un `Swal.fire` construido con el helper
 compartido `SICEN-front/src/utils/confirmDelete.js`. No se permiten modales
@@ -153,9 +157,6 @@ export function DeleteFooPage() {
 
 Usar como referencia cuando no quede claro qué datos mostrar:
 
-- Multa vehicular: `SICEN-front/src/pages/DeleteCarFinePage.jsx`
-- Multa de buque: `SICEN-front/src/pages/DeleteShipFinePage.jsx`
-- Multa personal: `SICEN-front/src/pages/DeletePersonalFinePage.jsx`
 - Usuario: `SICEN-front/src/pages/DeleteUserPage.jsx`
 - Gente de mar: `SICEN-front/src/pages/SeafarerDeletePage.jsx`
 - Unidad: `SICEN-front/src/pages/BorrarUnidadPage.jsx`

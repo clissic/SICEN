@@ -13,6 +13,7 @@ import { Layout } from "../components/Layout.jsx";
 import { OTHER_CAR_BRAND } from "../constants/carBrands.js";
 import { FINE_ARTICLE_OPTIONS } from "../constants/fineArticles.js";
 import { useAuth } from "../context/AuthContext.jsx";
+import { VoidedFilterSelect } from "../components/VoidedFilterSelect.jsx";
 import {
   formatPlate,
   provesAsArray,
@@ -95,6 +96,7 @@ const STATUS_EDIT_OPTIONS = [
 const EMPTY_FILTERS = Object.freeze({
   fine_number: "",
   fine_status: "",
+  voided: "",
   fine_date: "",
   fine_article: "",
   fine_author: "",
@@ -116,6 +118,7 @@ const STATUS_FILTER_OPTIONS = [
 export function AllCarFinesPage() {
   const { user } = useAuth();
   const canEditStatus = STATUS_EDITABLE_ROLES.has(user?.role);
+  const canSeeVoided = ["admin", "superAdmin"].includes(user?.role);
 
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
@@ -564,6 +567,13 @@ export function AllCarFinesPage() {
                       ))}
                     </select>
                   </div>
+                  {canSeeVoided ? (
+                    <VoidedFilterSelect
+                      id="flt_voided"
+                      value={filters.voided}
+                      onChange={(value) => setFilter("voided", value)}
+                    />
+                  ) : null}
                   <div className="col-12 col-md-6 col-lg-4">
                     <label className="form-label" htmlFor="flt_fine_date">
                       Fecha

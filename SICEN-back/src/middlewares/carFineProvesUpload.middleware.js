@@ -5,6 +5,7 @@ import {
   CAR_FINE_PROVES_DIR,
   ensureCarFineProvesDirSync,
 } from "../utils/carFineProveFiles.js";
+import { attachEvidenceOrRespond } from "../utils/evidenceHash.js";
 import { validateJpeg } from "../utils/fileValidation.js";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -71,6 +72,14 @@ export function uploadCarFineProves(req, res, next) {
       }
     }
 
+    const uploadedFiles = req.files ?? [];
+    if (
+      uploadedFiles.length > 0 &&
+      !(await attachEvidenceOrRespond(uploadedFiles, req.user?.email, res))
+    ) {
+      return;
+    }
+
     next();
   });
 }
@@ -114,6 +123,14 @@ export function uploadCarFineProveSlots(req, res, next) {
           });
         }
       }
+    }
+
+    const slotFiles = Object.values(req.files ?? {}).flat();
+    if (
+      slotFiles.length > 0 &&
+      !(await attachEvidenceOrRespond(slotFiles, req.user?.email, res))
+    ) {
+      return;
     }
 
     next();

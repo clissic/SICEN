@@ -7,6 +7,7 @@ import {
 } from "../utils/carFineFormatters.js";
 import { AuthenticatedImage } from "../hooks/useAuthenticatedFile.jsx";
 import { isProtectedFileUrl } from "../utils/authenticatedFileUrl.js";
+import { VoidedNotice } from "./VoidedNotice.jsx";
 
 /**
  * Tarjeta de una multa vehicular. Reutilizable desde la página de consulta y
@@ -93,6 +94,7 @@ export function CarFineCard({ fine, onStatusEdit, onDataEdit, onOpenProve }) {
       </div>
 
       <div className="card-body d-flex flex-column flex-grow-1">
+        <VoidedNotice record={fine} />
         <div className="d-flex flex-column gap-3">
           <div className="d-flex flex-wrap align-items-center gap-3 w-100">
             {plate ? (

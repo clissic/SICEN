@@ -42,6 +42,7 @@ class ShipFinesService {
     fine_extra_amount,
     fine_author,
     fine_proves,
+    fine_proves_evidence,
     omi,
     ship_reg_number,
     flag,
@@ -65,6 +66,7 @@ class ShipFinesService {
         fine_extra_amount,
         fine_author,
         fine_proves,
+        fine_proves_evidence,
         omi,
         ship_reg_number,
         flag,
@@ -78,14 +80,6 @@ class ShipFinesService {
       return shipFineCreated;
     } catch (error) {
       throw logger.error("Failed to create ship fine: " + error);
-    }
-  }
-
-  async deleteOne(id) {
-    try {
-      return await shipFinesModel.deleteOne(id);
-    } catch (error) {
-      throw logger.error("Failed deleting ship fine by ID: " + error);
     }
   }
 
@@ -106,10 +100,11 @@ class ShipFinesService {
     }
   }
 
-  async findOneAndDelete(query) {
+  async voidByNumber(fine_number, reason, user) {
     try {
-      return await shipFinesModel.findOneAndDelete(query);
+      return await shipFinesModel.voidByNumber(fine_number, reason, user);
     } catch (error) {
+      logger.error("Failed to void ship fine: " + error);
       throw error;
     }
   }

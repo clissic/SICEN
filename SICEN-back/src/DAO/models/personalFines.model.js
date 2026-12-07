@@ -1,4 +1,5 @@
 import { logger } from "../../utils/logger.js";
+import { voidDocument, voidedFilter } from "../../utils/voidRecord.js";
 import { PersonalFinesMongoose } from "./mongoose/personalFines.mongoose.js";
 
 const PROJECTION = {
@@ -12,6 +13,9 @@ const PROJECTION = {
   fine_author: true,
   fine_proves: true,
   fine_status: true,
+  voidedAt: true,
+  voidedBy: true,
+  voidReason: true,
   person_ci: true,
   person_first_name: true,
   person_last_name: true,
@@ -34,7 +38,7 @@ export async function getNextPersonalFineNumber() {
 
 class PersonalFinesModel {
   async getAll() {
-    return PersonalFinesMongoose.find({}, PROJECTION);
+    return PersonalFinesMongoose.find(voidedFilter("exclude"), PROJECTION);
   }
 
   async findById(id) {
@@ -54,6 +58,7 @@ class PersonalFinesModel {
     fine_extra_amount,
     fine_author,
     fine_proves,
+    fine_proves_evidence,
     person_ci,
     person_first_name,
     person_last_name,
@@ -73,6 +78,7 @@ class PersonalFinesModel {
       fine_extra_amount,
       fine_author,
       fine_proves,
+      fine_proves_evidence,
       person_ci,
       person_first_name,
       person_last_name,
@@ -86,14 +92,10 @@ class PersonalFinesModel {
     return created;
   }
 
-  async deleteOne(id) {
-    return PersonalFinesMongoose.deleteOne({ _id: id });
-  }
-
   async findByEmail(email) {
     try {
       return await PersonalFinesMongoose.find(
-        { fine_author: email },
+        { fine_author: email, ...voidedFilter("exclude") },
         PROJECTION
       );
     } catch (error) {
@@ -122,18 +124,8 @@ class PersonalFinesModel {
     }
   }
 
-  async findOneAndDelete(query) {
-    try {
-      const deleted = await PersonalFinesMongoose.findOneAndDelete(query);
-      if (!deleted) {
-        throw new Error("No se encontró la multa personal para eliminar");
-      }
-      return deleted;
-    } catch (error) {
-      throw new Error(
-        `Error al eliminar la multa personal: ${error.message}`
-      );
-    }
+  async voidByNumber(fine_number, reason, user) {
+    return voidDocument(PersonalFinesMongoose, { fine_number }, reason, user);
   }
 }
 

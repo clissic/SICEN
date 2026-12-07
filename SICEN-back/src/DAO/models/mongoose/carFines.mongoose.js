@@ -1,5 +1,7 @@
 import { Schema, model } from "mongoose";
 import mongoosePaginate from "mongoose-paginate-v2";
+import { evidenceFileSchema, voidFields } from "./evidenceFile.schema.js";
+import { fineDatetimePlugin } from "./fineDatetime.plugin.js";
 
 const schema = new Schema({
   fine_number : { type: Number, required: true },
@@ -10,6 +12,7 @@ const schema = new Schema({
   fine_extra_amount: { type: Number },
   fine_author: { type: String, required: true },
   fine_proves: { type: [String], default: [] },
+  fine_proves_evidence: { type: [evidenceFileSchema], default: [] },
   fine_status: { type: String, default: "due" },
   car_brand: { type: String, required: true },
   car_model: { type: String, required: true },
@@ -19,8 +22,10 @@ const schema = new Schema({
   owner_tel: { type: String },
   owner_dir: { type: String },
   last_modified_by: { type: String, default: "S/M" },
+  ...voidFields,
 });
 
 schema.plugin(mongoosePaginate);
+schema.plugin(fineDatetimePlugin);
 
 export const CarFinesMongoose = model("carFines", schema);

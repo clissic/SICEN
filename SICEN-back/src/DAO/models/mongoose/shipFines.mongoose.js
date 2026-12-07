@@ -1,5 +1,7 @@
 import { Schema, model } from "mongoose";
 import mongoosePaginate from "mongoose-paginate-v2";
+import { evidenceFileSchema, voidFields } from "./evidenceFile.schema.js";
+import { fineDatetimePlugin } from "./fineDatetime.plugin.js";
 
 /** Multa de buque (colección propia, análoga a `carFines`). */
 const schema = new Schema({
@@ -11,6 +13,7 @@ const schema = new Schema({
   fine_extra_amount: { type: Number },
   fine_author: { type: String, required: true },
   fine_proves: { type: [String], default: [] },
+  fine_proves_evidence: { type: [evidenceFileSchema], default: [] },
   fine_status: { type: String, default: "due" },
   /** Número OMI del buque (solo dígitos). */
   omi: { type: Number, required: true },
@@ -23,8 +26,10 @@ const schema = new Schema({
   owner_tel: { type: String },
   owner_dir: { type: String },
   last_modified_by: { type: String, default: "S/M" },
+  ...voidFields,
 });
 
 schema.plugin(mongoosePaginate);
+schema.plugin(fineDatetimePlugin);
 
 export const ShipFinesMongoose = model("shipFines", schema);

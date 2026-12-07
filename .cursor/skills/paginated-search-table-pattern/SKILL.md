@@ -180,7 +180,7 @@ En el controller, parsear booleanos con un helper compartido y devolver
  `performed: true`), `PAGE_SIZE = 5`, reacciona al ejercicio anual
  activo y refresca todas las tablas con un `refetchNonce` compartido
  cuando el modal de inspección guarda.
-- `SICEN-front/src/pages/DeleteInspectionPage.jsx` — variante con dos
+- `SICEN-front/src/pages/VoidInspectionPage.jsx` — variante con dos
  filtros opcionales combinables (OMI/nombre + `inspectionDate` exacto),
  no lista nada hasta que el usuario aprieta "Buscar" (estado
  `hasSearched`), tabla con botón "Eliminar" por fila vía
