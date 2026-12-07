@@ -79,11 +79,16 @@ Idempotente. Dry-run por defecto; `EVIDENCE_BACKFILL_APPLY=true` escribe;
 llevan `origin: "backfill"` y `uploadedBy` vacío (la subida original no se
 puede reconstruir). Nunca correrlo contra una base real sin respaldo previo.
 
+## Versiones al editar
+
+Reemplazar o retirar una prueba/PDF **no** borra el archivo: queda como
+versión previa (`*.prev-...`) en `fine_proves_previous` /
+`inspectionPDFPrevious`. Ver skill `custody-chain-pattern`.
+
 ## Pendiente (PRs siguientes)
 
-Reemplazar o quitar una prueba/PDF en una edición todavía borra el archivo
-anterior; auditoría completa, cadena de custodia, almacenamiento S3 y paquete
-exportable no están hechos.
+Almacenamiento S3, paquete exportable, y retención de datos de origen
+(AIS crudo, Skylight, GFW, simulaciones).
 
 ## Ejemplos vivos
 

@@ -174,6 +174,14 @@ class UsersModel {
     return userUpdated;
   }
 
+  async pullFineFromAllUsers(fineId) {
+    if (fineId == null) return { modifiedCount: 0 };
+    return UserMongoose.updateMany(
+      { "fines._id": fineId },
+      { $pull: { fines: { _id: fineId } } }
+    );
+  }
+
   async incrementTokenVersion(_id) {
     const result = await UserMongoose.updateOne(
       { _id },

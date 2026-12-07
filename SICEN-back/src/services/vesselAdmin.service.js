@@ -20,6 +20,7 @@ import {
   deleteVesselAdminProofFile,
   resolveVesselAdminProofAbsolute,
 } from "../utils/vesselAdminProofFiles.js";
+import { recordCustody } from "../utils/custodyAudit.js";
 import {
   ownerLabelFromSkipper,
   ownerStringMatchesSkipper,
@@ -385,11 +386,19 @@ export async function cancelVesselAdminRequest(user, { requestId } = {}) {
   request.status = "cancelled";
   request.resolvedAt = new Date();
   request.resolvedBy = str(user.email);
-  if (request.proofDocument?.storedName) {
-    deleteVesselAdminProofFile(request.proofDocument.storedName);
-    request.proofDocument = null;
-  }
   await request.save();
+  await recordCustody({
+    action: "cancel",
+    entityType: "vesselAdminRequest",
+    entityId: String(request._id),
+    evidenceUrl: request.proofDocument?.storedName
+      ? String(request.proofDocument.storedName)
+      : "",
+    beforeHash: String(request.proofDocument?.sha256 || ""),
+    actorEmail: str(user.email),
+    actorRole: str(user.role),
+    actorUserId: user?._id != null ? String(user._id) : "",
+  });
   return { msg: "Solicitud cancelada." };
 }
 
@@ -533,6 +542,19 @@ export async function approveVesselAdminRequest(
   request.resolvedAt = new Date();
   request.resolvedBy = str(actor.email);
   await request.save();
+
+  await recordCustody({
+    action: "approve",
+    entityType: "vesselAdminRequest",
+    entityId: String(request._id),
+    evidenceUrl: request.proofDocument?.storedName
+      ? String(request.proofDocument.storedName)
+      : "",
+    beforeHash: String(request.proofDocument?.sha256 || ""),
+    actorEmail: str(actor.email),
+    actorRole: str(actor.role),
+    actorUserId: actor?._id != null ? String(actor._id) : "",
+  });
 
   return {
     msg:

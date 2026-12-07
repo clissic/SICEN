@@ -185,6 +185,14 @@ class UserService {
     }
   }
 
+  async pullFineFromAllUsers(fineId) {
+    try {
+      return await usersModel.pullFineFromAllUsers(fineId);
+    } catch (error) {
+      throw new Error("Failed to pull fine from users: " + error);
+    }
+  }
+
   async sendNewAccEmail({
     first_name,
     last_name,

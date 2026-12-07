@@ -248,6 +248,7 @@ export function applyProveUpdatesForFine({
     }
   }
 
+  const archivedUrls = {};
   const finalUrls = [];
   for (let i = 0; i < compacted.length; i++) {
     const tmp = stagedNames[i];
@@ -260,7 +261,12 @@ export function applyProveUpdatesForFine({
     if (!toAbs.startsWith(root)) continue;
     try {
       if (fs.existsSync(toAbs) && tmpAbs !== toAbs) {
-        fs.unlinkSync(toAbs);
+        const archivedBase = archiveProveBasename(finalBase, root);
+        if (archivedBase) {
+          archivedUrls[`${UPLOADED_PERSONAL_FINE_PROVES_PREFIX}${finalBase}`] =
+            `${UPLOADED_PERSONAL_FINE_PROVES_PREFIX}${archivedBase}`;
+          toDelete.delete(finalBase);
+        }
       }
       if (tmpAbs !== toAbs) {
         fs.renameSync(tmpAbs, toAbs);
@@ -276,13 +282,31 @@ export function applyProveUpdatesForFine({
   for (const baseName of toDelete) {
     if (!baseName || !isSafeBasename(baseName)) continue;
     const abs = path.join(PERSONAL_FINE_PROVES_DIR, baseName);
-    if (!abs.startsWith(root)) continue;
-    try {
-      if (fs.existsSync(abs)) fs.unlinkSync(abs);
-    } catch (e) {
-      logger.warn(`applyProveUpdatesForFine (personal) delete: ${e}`);
+    if (!abs.startsWith(root) || !fs.existsSync(abs)) continue;
+    const archivedBase = archiveProveBasename(baseName, root);
+    if (archivedBase) {
+      archivedUrls[`${UPLOADED_PERSONAL_FINE_PROVES_PREFIX}${baseName}`] =
+        `${UPLOADED_PERSONAL_FINE_PROVES_PREFIX}${archivedBase}`;
     }
   }
 
-  return finalUrls;
+  return { finalUrls, archivedUrls };
+}
+
+function archiveProveBasename(baseName, root) {
+  if (!isSafeBasename(baseName)) return null;
+  const abs = path.join(PERSONAL_FINE_PROVES_DIR, baseName);
+  if (!abs.startsWith(root) || !fs.existsSync(abs)) return null;
+  const ext = path.extname(baseName) || ".jpg";
+  const stem = path.basename(baseName, ext);
+  const archivedBase = `${stem}.prev-${Date.now()}-${randomUUID().slice(0, 8)}${ext}`;
+  const archivedAbs = path.join(PERSONAL_FINE_PROVES_DIR, archivedBase);
+  if (!archivedAbs.startsWith(root)) return null;
+  try {
+    fs.renameSync(abs, archivedAbs);
+    return archivedBase;
+  } catch (e) {
+    logger.warn(`archiveProveBasename (personal): ${e}`);
+    return null;
+  }
 }

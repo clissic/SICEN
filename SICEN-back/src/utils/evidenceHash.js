@@ -115,3 +115,45 @@ export function evidenceRecordsAfterSlotUpdate({
 function plainRecord(record) {
   return typeof record.toObject === "function" ? record.toObject() : { ...record };
 }
+
+export function collectSupersededEvidence({
+  existingProves,
+  existingEvidence,
+  slotActions,
+  supersededBy = "",
+  now = new Date(),
+}) {
+  const proves = Array.isArray(existingProves) ? existingProves : [];
+  const evidence = Array.isArray(existingEvidence) ? existingEvidence : [];
+  const superseded = [];
+  for (let index = 0; index < 3; index++) {
+    const action = slotActions?.[index] || "keep";
+    if (action !== "replace" && action !== "remove") continue;
+    const existingUrl = proves[index];
+    if (!existingUrl) continue;
+    const matched = evidence.find((record) => record.url === existingUrl);
+    if (!matched) continue;
+    superseded.push({
+      ...plainRecord(matched),
+      supersededAt: now,
+      supersededBy: String(supersededBy ?? ""),
+      reason: action,
+    });
+  }
+  return superseded;
+}
+
+export function asPreviousEvidenceRecord(
+  record,
+  { reason, supersededBy = "", url, now = new Date() } = {}
+) {
+  if (!record) return null;
+  const plain = plainRecord(record);
+  return {
+    ...plain,
+    url: url || plain.url,
+    supersededAt: now,
+    supersededBy: String(supersededBy ?? ""),
+    reason: reason === "remove" ? "remove" : "replace",
+  };
+}

@@ -5,10 +5,9 @@ import {
   deleteStoredProveFiles,
   renameProveFilesByFineNumber,
 } from "../utils/shipFineProveFiles.js";
-import {
-  evidenceRecordsAfterSlotUpdate,
-  evidenceRecordsForFiles,
-} from "../utils/evidenceHash.js";
+import { evidenceRecordsForFiles } from "../utils/evidenceHash.js";
+import { applyFineProveSlotUpdate } from "../utils/fineProveVersioning.js";
+import { recordCustodyFromReq } from "../utils/custodyAudit.js";
 import { logger } from "../utils/logger.js";
 import {
   omitServerManagedFields,
@@ -155,6 +154,13 @@ class ShipFinesController {
         `Ship fine: ${JSON.stringify(shipFineCreated)} created by ${fine_author}`
       );
       if (shipFineCreated) {
+        await recordCustodyFromReq(req, {
+          action: "upload",
+          entityType: "shipFine",
+          entityId: String(shipFineCreated.fine_number),
+          evidenceUrl: Array.isArray(fine_proves) ? fine_proves[0] || "" : "",
+          afterHash: fine_proves_evidence[0]?.sha256 || "",
+        });
         return res.status(201).json({
           status: "success",
           msg: `Multa N° ${shipFineCreated.fine_number} creada correctamente.`,
@@ -425,27 +431,32 @@ class ShipFinesController {
           msg: `La multa N°${fine_number} está anulada y no puede modificarse.`,
         });
       }
+      let custodyPartial = {
+        action: "edit",
+        entityType: "shipFine",
+        entityId: String(fine_number),
+      };
       if (hasProveChanges) {
-        const finalUrls = applyProveUpdatesForFine({
-          existingProves: Array.isArray(current.fine_proves)
-            ? current.fine_proves
-            : current.fine_proves
-              ? [current.fine_proves]
-              : [],
+        const proveUpdate = applyFineProveSlotUpdate({
+          applyProveUpdatesForFine,
+          existingProves: current.fine_proves,
+          existingEvidence: current.fine_proves_evidence ?? [],
+          existingPrevious: current.fine_proves_previous ?? [],
           slotActions,
           slotFiles: filesBySlot,
           fineNumber: fine_number,
+          supersededBy: user.email,
         });
-        updatedShipFine.fine_proves = finalUrls;
-        updatedShipFine.fine_proves_evidence = evidenceRecordsAfterSlotUpdate({
-          existingProves: Array.isArray(current.fine_proves)
-            ? current.fine_proves
-            : [],
-          existingEvidence: current.fine_proves_evidence ?? [],
-          slotActions,
-          slotFiles: filesBySlot,
-          finalUrls,
-        });
+        updatedShipFine.fine_proves = proveUpdate.fine_proves;
+        updatedShipFine.fine_proves_evidence = proveUpdate.fine_proves_evidence;
+        updatedShipFine.fine_proves_previous = proveUpdate.fine_proves_previous;
+        custodyPartial = {
+          ...custodyPartial,
+          action: proveUpdate.custodyAction,
+          evidenceUrl: proveUpdate.evidenceUrl,
+          beforeHash: proveUpdate.beforeHash,
+          afterHash: proveUpdate.afterHash,
+        };
         cleanupFiles = [];
       } else {
         delete updatedShipFine.fine_proves;
@@ -456,6 +467,7 @@ class ShipFinesController {
         updatedShipFine
       );
       if (shipFine) {
+        await recordCustodyFromReq(req, custodyPartial);
         logger.info(
           `Multa de buque N° ${fine_number} actualizada con éxito por ${user.rank} ${user.first_name} ${user.last_name}.`
         );
@@ -536,6 +548,15 @@ class ShipFinesController {
           msg: `La multa N°${fineNumber} ya estaba anulada.`,
         });
       }
+      await recordCustodyFromReq(req, {
+        action: "void",
+        entityType: "shipFine",
+        entityId: String(fineNumber),
+        beforeHash: current.fine_proves_evidence?.[0]?.sha256 || "",
+        evidenceUrl: Array.isArray(current.fine_proves)
+          ? current.fine_proves[0] || ""
+          : "",
+      });
       logger.info(`Multa de buque N° ${fineNumber} anulada por ${user.email}.`);
       return res.status(200).json({
         ok: true,

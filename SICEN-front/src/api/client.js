@@ -894,6 +894,16 @@ export function carFineVoid(fine_number, reason) {
   });
 }
 
+export function custodyEntityHistory(entityType, entityId) {
+  const type = encodeURIComponent(String(entityType ?? "").trim());
+  const id = encodeURIComponent(String(entityId ?? "").trim());
+  return apiFetch(`/api/custody/entity/${type}/${id}`);
+}
+
+export function custodyVerifyChain() {
+  return apiFetch("/api/custody/verify");
+}
+
 /* ============================== Multas de buques ============================== */
 
 export function shipFinesPaginated(params) {

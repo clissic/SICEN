@@ -1,6 +1,10 @@
 import { Schema, model } from "mongoose";
 import mongoosePaginate from "mongoose-paginate-v2";
-import { evidenceFileSchema, voidFields } from "./evidenceFile.schema.js";
+import {
+  evidenceFileSchema,
+  previousEvidenceFileSchema,
+  voidFields,
+} from "./evidenceFile.schema.js";
 
 /**
  * Deficiencia detectada durante una inspección de buque.
@@ -69,6 +73,10 @@ const schema = new Schema(
      */
     inspectionPDF: { type: String, default: "", trim: true },
     inspectionPDFEvidence: { type: evidenceFileSchema, default: undefined },
+    inspectionPDFPrevious: {
+      type: [previousEvidenceFileSchema],
+      default: [],
+    },
     /** Deficiencias detectadas durante la inspección. */
     deficiencies: { type: [deficiencySchema], default: [] },
     /**

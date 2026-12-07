@@ -4,6 +4,10 @@ vi.mock("../utils/logger.js", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
 
+vi.mock("../utils/custodyAudit.js", () => ({
+  recordCustody: vi.fn(async () => null),
+}));
+
 const inspectionModel = vi.hoisted(() => ({
   findById: vi.fn(),
   findOne: vi.fn(),

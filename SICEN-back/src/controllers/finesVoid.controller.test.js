@@ -28,7 +28,13 @@ vi.mock("../services/shipFines.service.js", () => ({ shipFinesServices: shipServ
 vi.mock("../services/personalFines.service.js", () => ({
   personalFinesServices: personalService,
 }));
-vi.mock("../services/users.service.js", () => ({ userService: {} }));
+vi.mock("../services/users.service.js", () => ({
+  userService: { pullFineFromAllUsers: vi.fn(async () => ({ modifiedCount: 0 })) },
+}));
+vi.mock("../utils/custodyAudit.js", () => ({
+  recordCustodyFromReq: vi.fn(async () => null),
+  recordCustody: vi.fn(async () => null),
+}));
 vi.mock("../DAO/models/mongoose/carFines.mongoose.js", () => ({ CarFinesMongoose: carModel }));
 vi.mock("../DAO/models/mongoose/shipFines.mongoose.js", () => ({ ShipFinesMongoose: shipModel }));
 vi.mock("../DAO/models/mongoose/personalFines.mongoose.js", () => ({
