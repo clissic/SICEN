@@ -13,6 +13,9 @@ description: >-
 Un usuario autorizado (admin / superAdmin) arma un ZIP presentable en causa o
 sumario a partir de una multa o inspección, sin links públicos.
 
+Doc de producto: `docs/dominio-maritimo-y-evidencia-digital.md` (manual UNODC
+*Maritime Domain Awareness and Digital Evidence*, Annex D, 2026).
+
 ## Piezas
 
 | Pieza | Path |

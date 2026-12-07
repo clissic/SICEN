@@ -89,14 +89,16 @@ versión previa (`*.prev-...`) en `fine_proves_previous` /
 
 AIS crudo, providers y simulaciones: skill `origin-data-retention`.
 
-## Almacenamiento (PR 4)
+## Almacenamiento
 
 Driver `local` | `s3`: skill `evidence-s3-storage`. Default local; S3/compatible con URLs firmadas, SSE configurable y migración dry-run.
 
 ## Paquete exportable
 
 Skill `evidence-package-pattern` (ZIP firmado Ed25519, informe HTML,
-verificación).
+verificación). **ML-DSA pendiente.**
+
+Doc de producto (MDA / UNODC Annex D): `docs/dominio-maritimo-y-evidencia-digital.md`.
 
 ## Ejemplos vivos
 
