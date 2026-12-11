@@ -36,6 +36,9 @@ description: >-
 - Admin/superAdmin siguen siendo los únicos privilegiados para rutas
   `adminGuarded` / `ProtectedRoute admin` (no confundir con skipper/seaman/agency).
   El login de esos roles exige TOTP (skill `admin-mfa-totp`).
+- Una pantalla solo para el super administrador usa `ProtectedRoute superAdmin`
+  (cualquier otro rol, incluido `admin`, vuelve a `/home`). Ejemplo vivo:
+  `/presentacion`.
 - Al agregar un rol nuevo: actualizar **ambos** constants (front y back) y el
   enum del schema (vía `USER_ROLE_VALUES`).
 - **Nuevo usuario:** el rol se elige con **orejetas** (tabs) arriba del

@@ -10,8 +10,9 @@ Pantallas admin alineadas al plan UNODC (Annex D, 2026):
 
 | Ruta | Uso |
 |------|-----|
-| `/usuarios/custodia` | Historial de custodia, verificación de cadena, **Generar / descargar / verificar** paquete ZIP (`EvidencePackageActions`) |
-| `/usuarios/datos-origen` | Consulta de AIS crudo, huecos de señal y fijación a caso |
+| `/evidencia-digital` | Menú: custodia, datos de origen y manual UNODC (Anexo D) |
+| `/evidencia-digital/custodia` | Historial de custodia, verificación de cadena, **Generar / descargar / verificar** paquete ZIP (`EvidencePackageActions`) |
+| `/evidencia-digital/datos-origen` | Consulta de AIS crudo, huecos de señal y fijación a caso |
 | `/*/anular` (multas e inspecciones) | Anulación con motivo (`VoidReasonModal`) — no borrado |
 
 Los archivos de evidencia se piden con JWT (`AuthenticatedImage` / `toAuthenticatedFileUrl`); no se usan URLs públicas `/uploads/...` en el navegador.

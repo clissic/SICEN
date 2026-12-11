@@ -54,7 +54,57 @@ El manual resume la autenticidad en tres pilares interrelacionados: **integridad
 
 ### Integridad y cadena de custodia (pp. 51–52)
 
-El manual exige demostrar que el material es lo que dice ser y que no fue alterado; para evidencia digital recomienda medios técnicos (p. ej. valores hash) y un registro de quién tuvo el control. SICEN:
+El manual exige demostrar que el material es lo que dice ser y que no fue alterado; para evidencia digital recomienda medios técnicos (p. ej. valores hash) y un registro de quién tuvo el control.
+
+### Qué es SHA-256
+
+**SHA-256 (Secure Hash Algorithm 256-bit)** es un algoritmo criptográfico que transforma cualquier conjunto de datos en una cadena de texto de longitud fija de **256 bits (64 caracteres hexadecimales)**.
+
+Su función principal es generar una huella digital única de la información para verificar su integridad. En SICEN esa huella se calcula sobre cada prueba, cada dato de origen y el paquete que se exporta.
+
+#### Cómo funciona
+
+Por ejemplo, si introducís el texto:
+
+**Texto original**
+
+Hola mundo
+
+**Resultado SHA-256** (codificación UTF-8, 64 caracteres hexadecimales)
+
+`ca8f60b2cc7f05837d98b208b57fb6481553fc5f1219d59618fd025002a66f5c`
+
+El resultado completo depende exactamente del texto y de su codificación. El mismo texto en otra codificación produce otra huella.
+
+Sus características principales:
+
+1. **Longitud fija:** siempre genera 256 bits, independientemente del tamaño del archivo original.
+2. **Unidireccional:** no podés recuperar el contenido original a partir del hash.
+3. **Determinístico:** el mismo contenido siempre genera el mismo hash.
+4. **Alta sensibilidad:** modificar un solo carácter produce un resultado completamente diferente.
+5. **Resistencia a colisiones:** es extremadamente difícil encontrar dos contenidos diferentes que produzcan el mismo hash.
+
+#### Para qué se utiliza
+
+- **Seguridad:** almacenamiento y verificación de contraseñas (aunque para contraseñas se recomienda Argon2id, bcrypt o scrypt).
+- **Archivos:** comprobar que un archivo no fue modificado.
+- **Firmas digitales:** verificar la autenticidad e integridad de documentos.
+- **Blockchain:** vincular bloques y verificar transacciones.
+- **Software:** comprobar que un instalador descargado es legítimo e íntegro.
+
+#### Ejemplo práctico
+
+En Linux podés calcular el SHA-256 de cualquier archivo:
+
+```bash
+sha256sum archivo.pdf
+```
+
+Obtendrás una huella digital que podés comparar con la publicada por el emisor.
+
+**Una distinción importante:** SHA-256 no cifra información. El cifrado permite recuperar el contenido mediante una clave; SHA-256 solamente genera una huella digital que no permite reconstruir el original.
+
+SICEN:
 
 - Calcula **SHA-256** de cada archivo de evidencia al subir (`evidenceHash.js`).
 - **No borra** multas ni inspecciones: las **anula** con motivo, autor y fecha UTC (`voidRecord.js`).
@@ -80,9 +130,9 @@ Hay que vincular la evidencia a la parte o al hecho relevante (p. ej. que un MMS
 |--------------------------------------|-------------------------|----------------------|----|---------------------------|
 | Integridad de archivos digitales (hash) (pp. 51–52) | SHA-256 al upload; verificación contra disco/S3 | `SICEN-back/src/utils/evidenceHash.js`; campos `fine_proves_evidence[]`, `inspectionPDFEvidence` | [#26](https://github.com/clissic/SICEN/pull/26) | Registros *backfill* llevan `origin: "backfill"` y `uploadedBy` vacío (no se reconstruye la subida original). |
 | No destruir evidencia / conservación | Anulación con `voidedAt` / `voidedBy` / `voidReason`; listados excluyen anuladas | `utils/voidRecord.js`; `POST .../void/...`; UI `/anular` | [#26](https://github.com/clissic/SICEN/pull/26) | Patrullas y usuarios **no** son evidencia: siguen con flujos de borrado/gestión propios. |
-| Cadena de custodia (pp. 51–52) | Log append-only encadenado; sin update/delete | `utils/custodyAudit.js`; `GET /api/custody/entity/:type/:id`; `GET /api/custody/verify`; UI `/usuarios/custodia` | [#27](https://github.com/clissic/SICEN/pull/27) | Solo **admin** / **superAdmin** leen el historial. |
+| Cadena de custodia (pp. 51–52) | Log append-only encadenado; sin update/delete | `utils/custodyAudit.js`; `GET /api/custody/entity/:type/:id`; `GET /api/custody/verify`; UI `/evidencia-digital/custodia` | [#27](https://github.com/clissic/SICEN/pull/27) | Solo **admin** / **superAdmin** leen el historial. |
 | Versionado ante edición | Archivo previo archivado como `.prev-...` | `utils/fineProveVersioning.js`; `archiveStoredInspectionPdf` | [#27](https://github.com/clissic/SICEN/pull/27) | Avatares y otros no-evidencia pueden seguir el flujo de borrado de archivo. |
-| Datos de origen / crudos (fig. 2; contexto pp. 48–49, 76 en la serie del manual) | AIS NMEA/AISStream, providers, sims con hash + TTL + pin | `originDataWriter.service.js`; `/api/originData/*`; UI `/usuarios/datos-origen` | [#28](https://github.com/clissic/SICEN/pull/28) | TTL borra lo **no fijado** (defaults 7/30/90 días). Si Mongo falla al escribir, el bridge/proxy sigue (dato operativo sin persistir). |
+| Datos de origen / crudos (fig. 2; contexto pp. 48–49, 76 en la serie del manual) | AIS NMEA/AISStream, providers, sims con hash + TTL + pin | `originDataWriter.service.js`; `/api/originData/*`; UI `/evidencia-digital/datos-origen` | [#28](https://github.com/clissic/SICEN/pull/28) | TTL borra lo **no fijado** (defaults 7/30/90 días). Si Mongo falla al escribir, el bridge/proxy sigue (dato operativo sin persistir). |
 | Almacenamiento seguro | Driver `local` o S3/compatible privado, SSE, URL firmada | `STORAGE_DRIVER`; `services/storage/*`; `docker-compose.s3-example.yml` | [#29](https://github.com/clissic/SICEN/pull/29) | Default local. Versioning/Object Lock del bucket son ops de deploy, no código. |
 | Paquete presentable + firma digital (pp. 51–52) | ZIP: manifest, informe, custodia, origen fijado, `SHA256SUMS`, Ed25519 | `/api/evidence-packages`; `npm run verify:evidence-package`; UI en Custodia | [#30](https://github.com/clissic/SICEN/pull/30) | **ML-DSA (FIPS 204) pendiente** hasta soporte mantenido en Node. Sin clave PEM configurada no se genera el paquete. |
 | Confiabilidad / testimonio (pp. 53, 64) | `report.html` con metodología; hashes; inputs/versión de sims | `evidencePackageReport.js`; `simulationRuns` | [#28](https://github.com/clissic/SICEN/pull/28), [#30](https://github.com/clissic/SICEN/pull/30) | SICEN no emite dictamen pericial. Sims HC/SAR son **estimadas**, no observadas. Proveedores externos: confiabilidad del sistema tercero queda fuera del repo. |
@@ -111,7 +161,7 @@ Flujo pensado para **admin** / **superAdmin** (las APIs de custodia, origen y pa
 ### 5.1 Fijar datos a un caso
 
 1. Identificar el MMSI (y, si hay, OMI) del buque del hecho en El Centinela.
-2. Abrir **Usuarios → Datos de origen** (`/usuarios/datos-origen`) o usar la API:
+2. Abrir **Evidencia digital → Datos de origen** (`/evidencia-digital/datos-origen`) o usar la API:
    - `GET /api/originData/ais?mmsi=…&from=…&to=…`
 3. Verificar hashes de mensajes / huecos de señal (`ais_signal_gaps`).
 4. **Fijar** lo relevante al caso:
@@ -122,7 +172,7 @@ Sin pin, el TTL puede borrar crudos (defaults: AIS 7 días, providers 30, simula
 
 ### 5.2 Generar el paquete
 
-1. Ir a **Usuarios → Custodia** (`/usuarios/custodia`).
+1. Ir a **Evidencia digital → Custodia** (`/evidencia-digital/custodia`).
 2. Consultar el caso (`carFine` / `shipFine` / `personalFine` / `vesselInspection`).
 3. **Generar paquete de evidencia** (`EvidencePackageActions` → `POST /api/evidence-packages/:entityType/:entityId`).
 4. Descargar el ZIP (`GET /api/evidence-packages/:packageId/download`). Requiere `EVIDENCE_PACKAGE_PRIVATE_KEY` (PEM Ed25519) configurada.

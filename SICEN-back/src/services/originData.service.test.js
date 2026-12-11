@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   aisFind: vi.fn(),
   gapFind: vi.fn(),
+  vesselFind: vi.fn(),
   recordCustody: vi.fn(async () => null),
   updateMany: vi.fn(() => ({
     exec: async () => ({ matchedCount: 2, modifiedCount: 2 }),
@@ -23,6 +24,14 @@ vi.mock("../DAO/models/mongoose/providerResponses.mongoose.js", () => ({
 }));
 vi.mock("../DAO/models/mongoose/simulationRuns.mongoose.js", () => ({
   SimulationRunMongoose: {},
+}));
+vi.mock("../DAO/models/mongoose/vessels.mongoose.js", () => ({
+  VesselMongoose: {
+    findOne: (...args) => mocks.vesselFind(...args),
+  },
+}));
+vi.mock("./aisBridge.service.js", () => ({
+  getCachedAisVessel: () => null,
 }));
 vi.mock("../utils/custodyAudit.js", () => ({
   recordCustody: mocks.recordCustody,
@@ -57,6 +66,16 @@ describe("originData.service", () => {
   beforeEach(() => {
     mocks.aisFind.mockReset();
     mocks.gapFind.mockReset();
+    mocks.vesselFind.mockReset();
+    mocks.vesselFind.mockReturnValue({
+      select() {
+        return this;
+      },
+      lean() {
+        return this;
+      },
+      exec: async () => null,
+    });
     mocks.recordCustody.mockClear();
     mocks.updateMany.mockClear();
   });
@@ -82,6 +101,8 @@ describe("originData.service", () => {
       to: "2026-03-02T00:00:00.000Z",
     });
     expect(result.evidenceIntact).toBe(true);
+    expect(result.vessel.mmsi).toBe("123456789");
+    expect(result.vessel.inRegistry).toBe(false);
     expect(result.hashChecks[0].matches).toBe(true);
     expect(result.messages).toHaveLength(1);
   });

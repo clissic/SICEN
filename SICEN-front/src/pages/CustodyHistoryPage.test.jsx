@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../api/client.js", () => ({
   custodyEntityHistory: vi.fn(),
-  custodyVerifyChain: vi.fn(),
   evidencePackageGenerate: vi.fn(),
   evidencePackageDownload: vi.fn(),
   evidencePackageVerify: vi.fn(),
@@ -15,16 +14,12 @@ vi.mock("../components/Layout.jsx", () => ({
   Layout: ({ children }) => <div>{children}</div>,
 }));
 
-import {
-  custodyEntityHistory,
-  custodyVerifyChain,
-} from "../api/client.js";
+import { custodyEntityHistory } from "../api/client.js";
 import { CustodyHistoryPage } from "./CustodyHistoryPage.jsx";
 
 describe("CustodyHistoryPage", () => {
   beforeEach(() => {
     custodyEntityHistory.mockReset();
-    custodyVerifyChain.mockReset();
   });
 
   it("consulta historial y muestra cadena intacta", async () => {
@@ -34,6 +29,13 @@ describe("CustodyHistoryPage", () => {
       chainIntact: true,
       evidenceIntact: true,
       chain: { ok: true, total: 2 },
+      subject: {
+        found: true,
+        kind: "vehicle",
+        title: "Fiat Uno",
+        subtitle: "Multa de vehículo 123",
+        fields: [{ label: "Matrícula", value: "ABC 1234" }],
+      },
       entries: [
         {
           sequence: 1,
@@ -74,27 +76,7 @@ describe("CustodyHistoryPage", () => {
     ).toBeTruthy();
     expect(screen.getByText("Coincide")).toBeTruthy();
     expect(screen.getByText("Subida")).toBeTruthy();
-  });
-
-  it("verifica la cadena global", async () => {
-    const user = userEvent.setup();
-    custodyVerifyChain.mockResolvedValue({
-      ok: true,
-      chainIntact: false,
-      total: 3,
-      brokenAt: 2,
-      reason: "entryHash",
-    });
-
-    render(
-      <MemoryRouter>
-        <CustodyHistoryPage />
-      </MemoryRouter>
-    );
-
-    await user.click(screen.getByRole("button", { name: "Verificar cadena" }));
-    expect(
-      await screen.findByText("La cadena de custodia está rota.")
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Fiat Uno" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Verificar cadena" })).toBeNull();
   });
 });

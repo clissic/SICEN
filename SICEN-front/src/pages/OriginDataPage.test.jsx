@@ -25,6 +25,17 @@ describe("OriginDataPage", () => {
     originDataAisByMmsi.mockResolvedValue({
       ok: true,
       mmsi: "123456789",
+      vessel: {
+        mmsi: "123456789",
+        name: "PESQUERO ÑANDÚ",
+        imo: "9876543",
+        callsign: "CX ABC",
+        flag: "Uruguay",
+        shipType: "Pesca",
+        nameSource: "registro",
+        inRegistry: true,
+        registry: { vesselType: "Pesquero", nationalRegistryNumber: "1234" },
+      },
       evidenceIntact: true,
       messages: [
         {
@@ -64,6 +75,8 @@ describe("OriginDataPage", () => {
     expect(
       await screen.findByText("Las huellas de los mensajes coinciden.")
     ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "PESQUERO ÑANDÚ" })).toBeTruthy();
+    expect(screen.getByText("9876543")).toBeTruthy();
     expect(screen.getByText("Huecos de señal (1)")).toBeTruthy();
     expect(screen.getByText("OK")).toBeTruthy();
   });

@@ -4,7 +4,7 @@ import { pathRequiresUserTutorial } from "../constants/userTutorialRoutes.js";
 import { hasCompletedUserTutorial } from "../utils/userTutorial.js";
 import { useBootstrapTheme } from "./ThemeToggle.jsx";
 
-export function ProtectedRoute({ children, admin }) {
+export function ProtectedRoute({ children, admin, superAdmin }) {
   const { user, loading } = useAuth();
   const loc = useLocation();
   const bsTheme = useBootstrapTheme();
@@ -60,11 +60,15 @@ export function ProtectedRoute({ children, admin }) {
   if (!user) {
     return <Navigate to="/login" replace state={{ from: loc }} />;
   }
+  if (superAdmin && user.role !== "superAdmin") {
+    return <Navigate to="/home" replace />;
+  }
   if (admin && user.role !== "admin" && user.role !== "superAdmin") {
     return <Navigate to="/home" replace />;
   }
   if (
     !admin &&
+    !superAdmin &&
     !hasCompletedUserTutorial(user) &&
     pathRequiresUserTutorial(loc.pathname)
   ) {

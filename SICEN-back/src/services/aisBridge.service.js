@@ -605,6 +605,28 @@ export function getAisStatus() {
   };
 }
 
+/**
+ * Identidad que El Centinela tiene ahora en memoria para un MMSI.
+ * No es el dato de origen: solo completa el nombre si los mensajes del rango no lo traen.
+ */
+export function getCachedAisVessel(mmsi) {
+  const key = String(mmsi || "").trim();
+  if (!key) return null;
+  const vessel = vessels.get(key);
+  if (!vessel) return null;
+  const imo = Number(vessel.imo);
+  return {
+    name: String(vessel.name || "").trim(),
+    imo: Number.isInteger(imo) && imo > 0 ? String(imo) : "",
+    callsign: String(vessel.callsign || "").trim(),
+    flag: String(vessel.flag || "").trim(),
+    shipType:
+      typeof vessel.shipType === "number"
+        ? String(vessel.shipType)
+        : String(vessel.shipType || "").trim(),
+  };
+}
+
 export function listVessels() {
   const cutoff = Date.now() - VESSEL_TTL_MS;
   const out = [];

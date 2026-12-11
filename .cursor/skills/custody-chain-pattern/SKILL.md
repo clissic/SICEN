@@ -18,7 +18,7 @@ No hay endpoints ni hooks de update/delete sobre el log.
 | Modelo | `DAO/models/mongoose/custodyAuditLog.mongoose.js` |
 | API admin | `GET /api/custody/entity/:type/:id`, `GET /api/custody/verify` |
 | Script | `npm run verify:custody` |
-| Vista | `SICEN-front/src/pages/CustodyHistoryPage.jsx` (`/usuarios/custodia`) |
+| Vista | `SICEN-front/src/pages/CustodyHistoryPage.jsx` (`/evidencia-digital/custodia`; menú Áreas de Gestión → Evidencia digital). El historial incluye `subject`: ficha del buque, vehículo o persona antes de las tablas. |
 
 ## Qué registrar
 

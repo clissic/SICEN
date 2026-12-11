@@ -810,6 +810,68 @@ export function HomePage() {
                   </div>
                 )}
               </div>
+
+              <div className="col">
+                {isAdmin ? (
+                  <MainMenuLink
+                    className="text-decoration-none"
+                    to="/evidencia-digital"
+                  >
+                    <div className="card h-100 shadow-sm">
+                      <img
+                        src="/img/UNODCBanner.jpg"
+                        alt="Evidencia digital"
+                        className="card-img-top"
+                        loading="lazy"
+                      />
+                      <div className="card-body">
+                        <div className="d-flex align-items-start gap-2">
+                          <i
+                            className="menu-tile-icon bi bi-shield-lock me-1 px-2 py-1 border border-secondary rounded-1 bg-secondary text-white flex-shrink-0"
+                            style={ICON_TILE}
+                            aria-hidden
+                          />
+                          <div className="min-w-0">
+                            <div className="fw-semibold text-body">
+                              EVIDENCIA DIGITAL
+                            </div>
+                            <div className="text-muted small">
+                              Custodia, datos de origen y manual de dominio
+                              marítimo.
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </MainMenuLink>
+                ) : (
+                  <div className="card h-100 shadow-sm opacity-50">
+                    <img
+                      src="/img/UNODCBanner.jpg"
+                      alt="Evidencia digital"
+                      className="card-img-top"
+                      loading="lazy"
+                    />
+                    <div className="card-body">
+                      <div className="d-flex align-items-start gap-2">
+                        <i
+                          className="menu-tile-icon bi bi-shield-lock me-1 px-2 py-1 border border-secondary rounded-1 bg-secondary text-white flex-shrink-0"
+                          style={ICON_TILE}
+                          aria-hidden
+                        />
+                        <div className="min-w-0">
+                          <div className="fw-semibold text-body">
+                            EVIDENCIA DIGITAL
+                          </div>
+                          <div className="text-muted small">
+                            Acceso solo para administradores.
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             <h4 className={SECTION_TITLE_CLASS}>Ayudas al navegante</h4>

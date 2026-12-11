@@ -8,6 +8,7 @@ export const MAIN_MENU_ROUTE_PREFIXES = [
   "/multas",
   "/gestion-unidades",
   "/usuarios",
+  "/evidencia-digital",
   "/herramientas",
 ];
 

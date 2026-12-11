@@ -27,7 +27,7 @@ Doc de producto: `docs/dominio-maritimo-y-evidencia-digital.md` (manual UNODC
 | Servicio | `services/evidencePackage.service.js` |
 | Verificación | `utils/evidencePackageVerify.js` + `npm run verify:evidence-package` |
 | API | `/api/evidence-packages` (`adminGuarded` + rate limit) |
-| UI | `EvidencePackageActions` en `/usuarios/custodia` |
+| UI | `EvidencePackageActions` en `/evidencia-digital/custodia` |
 
 ## Formato del ZIP
 

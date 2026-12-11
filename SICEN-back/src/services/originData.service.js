@@ -3,6 +3,12 @@ import { AisRawMessageMongoose } from "../DAO/models/mongoose/aisRawMessages.mon
 import { AisSignalGapMongoose } from "../DAO/models/mongoose/aisSignalGaps.mongoose.js";
 import { ProviderResponseMongoose } from "../DAO/models/mongoose/providerResponses.mongoose.js";
 import { SimulationRunMongoose } from "../DAO/models/mongoose/simulationRuns.mongoose.js";
+import { VesselMongoose } from "../DAO/models/mongoose/vessels.mongoose.js";
+import { getCachedAisVessel } from "./aisBridge.service.js";
+import {
+  aisShipTypeLabel,
+  identityFromMessages,
+} from "../utils/aisVesselIdentity.js";
 import { recordCustody } from "../utils/custodyAudit.js";
 import { computeExpireAt, sha256Hex } from "../utils/originHash.js";
 import env from "../config/env.config.js";
@@ -26,6 +32,78 @@ function parseRange(from, to) {
     throw httpError("El rango de fechas es inválido.");
   }
   return { fromDate, toDate };
+}
+
+function firstFilled(...values) {
+  for (const value of values) {
+    if (value != null && String(value).trim() !== "") return value;
+  }
+  return "";
+}
+
+function labelShipType(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  if (/^\d+$/.test(text)) return aisShipTypeLabel(Number(text)) || text;
+  return text;
+}
+
+function mapRegistry(doc) {
+  if (!doc) return null;
+  const id = doc.identification || {};
+  const info = doc.generalInfo || {};
+  return {
+    name: String(info.name || "").trim(),
+    vesselType: String(doc.vesselType || "").trim(),
+    imo: String(id.imoNumber || "").trim(),
+    callsign: String(id.callSign || "").trim(),
+    flag: String(info.flagState || "").trim(),
+    shipType: String(info.shipType || "").trim(),
+    portOfRegistry: String(info.portOfRegistry || "").trim(),
+    nationalRegistryNumber: String(id.nationalRegistryNumber || "").trim(),
+    owner: String(doc.ownership?.owner || "").trim(),
+    yearBuilt: info.yearBuilt ?? null,
+  };
+}
+
+async function buildVesselCard(mmsi, messages) {
+  const fromMessages = identityFromMessages(messages);
+  const doc = await VesselMongoose.findOne({ "identification.mmsi": mmsi })
+    .select("vesselType identification generalInfo ownership")
+    .lean()
+    .exec();
+  const registry = mapRegistry(doc);
+  const cache = getCachedAisVessel(mmsi);
+  const cacheType = labelShipType(cache?.shipType);
+
+  let nameSource = "";
+  if (registry?.name) nameSource = "registro";
+  else if (fromMessages.name) nameSource = "mensajes";
+  else if (cache?.name) nameSource = "cuadro";
+
+  return {
+    mmsi,
+    name: firstFilled(registry?.name, fromMessages.name, cache?.name),
+    imo: firstFilled(registry?.imo, fromMessages.imo, cache?.imo),
+    callsign: firstFilled(
+      registry?.callsign,
+      fromMessages.callsign,
+      cache?.callsign
+    ),
+    flag: firstFilled(registry?.flag, fromMessages.flag, cache?.flag),
+    shipType: firstFilled(
+      registry?.shipType,
+      fromMessages.shipType,
+      cacheType
+    ),
+    destination: fromMessages.destination || "",
+    lengthM: fromMessages.lengthM,
+    beamM: fromMessages.beamM,
+    draughtM: fromMessages.draughtM,
+    nameSource,
+    inRegistry: Boolean(registry),
+    registry,
+  };
 }
 
 function rangeFilter(field, fromDate, toDate) {
@@ -78,6 +156,7 @@ export async function listAisRawByMmsi({
     mmsi: mmsiStr,
     from: fromDate ? fromDate.toISOString() : null,
     to: toDate ? toDate.toISOString() : null,
+    vessel: await buildVesselCard(mmsiStr, messages),
     messages,
     gaps,
     hashChecks,

@@ -75,52 +75,6 @@ export function UsersMenuPage() {
 
         <div className="row row-cols-1 row-cols-md-4 g-3">
           <div className="col">
-            <Link className="text-decoration-none" to="/usuarios/custodia">
-              <div className="card h-100 shadow-sm">
-                <div className="card-body">
-                  <div className="d-flex align-items-start gap-2">
-                    <span
-                      className="material-symbols-outlined me-1 px-2 py-1 border border-secondary rounded-1 bg-secondary text-white flex-shrink-0"
-                      style={ICON_TILE}
-                      aria-hidden
-                    >
-                      policy
-                    </span>
-                    <div className="min-w-0">
-                      <div className="fw-semibold text-body">CUSTODIA</div>
-                      <div className="text-muted small">
-                        Historial y verificación de evidencias.
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </Link>
-          </div>
-          <div className="col">
-            <Link className="text-decoration-none" to="/usuarios/datos-origen">
-              <div className="card h-100 shadow-sm">
-                <div className="card-body">
-                  <div className="d-flex align-items-start gap-2">
-                    <span
-                      className="material-symbols-outlined me-1 px-2 py-1 border border-secondary rounded-1 bg-secondary text-white flex-shrink-0"
-                      style={ICON_TILE}
-                      aria-hidden
-                    >
-                      satellite_alt
-                    </span>
-                    <div className="min-w-0">
-                      <div className="fw-semibold text-body">DATOS DE ORIGEN</div>
-                      <div className="text-muted small">
-                        AIS crudo, huecos de señal y fijación a causa.
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </Link>
-          </div>
-          <div className="col">
             <Link className="text-decoration-none" to="/usuarios/nuevo">
               <div className="card h-100 shadow-sm">
                 <img

@@ -4,6 +4,7 @@ import {
   originDataAisByMmsi,
   originDataPin,
 } from "../api/client.js";
+import { IdentitySummaryCard, shortHash } from "../components/IdentitySummaryCard.jsx";
 import { Layout } from "../components/Layout.jsx";
 
 function formatUtc(value) {
@@ -11,6 +12,45 @@ function formatUtc(value) {
   const d = new Date(value);
   if (!Number.isFinite(d.getTime())) return "—";
   return d.toISOString().replace("T", " ").replace(/\.\d{3}Z$/, " UTC");
+}
+
+function meters(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  return `${n} m`;
+}
+
+function vesselNote(vessel) {
+  if (!vessel) return "";
+  if (vessel.inRegistry) {
+    return "Este MMSI está en la base de buques de SICEN. Los datos de arriba priorizan ese registro.";
+  }
+  if (vessel.nameSource === "mensajes") {
+    return "Este MMSI no está en la base de buques de SICEN. El nombre sale de los mensajes AIS de este rango.";
+  }
+  if (vessel.nameSource === "cuadro") {
+    return "Este MMSI no está en la base de buques de SICEN. El nombre sale del cuadro que El Centinela tiene en este momento, no del archivo del rango.";
+  }
+  return "En este rango no aparece nombre, distintivo ni OMI, y el MMSI no está en la base de buques.";
+}
+
+function vesselFields(vessel) {
+  if (!vessel) return [];
+  const registry = vessel.registry || {};
+  return [
+    { label: "MMSI", value: vessel.mmsi },
+    { label: "OMI", value: vessel.imo },
+    { label: "Distintivo", value: vessel.callsign },
+    { label: "Bandera", value: vessel.flag },
+    { label: "Tipo", value: vessel.shipType },
+    { label: "Matrícula", value: registry.nationalRegistryNumber },
+    { label: "Puerto de registro", value: registry.portOfRegistry },
+    { label: "Propietario", value: registry.owner },
+    { label: "Destino declarado", value: vessel.destination },
+    { label: "Eslora aproximada", value: meters(vessel.lengthM) },
+    { label: "Manga aproximada", value: meters(vessel.beamM) },
+    { label: "Calado", value: meters(vessel.draughtM) },
+  ];
 }
 
 function toLocalInputValue(date) {
@@ -88,7 +128,7 @@ export function OriginDataPage() {
               huella SHA-256.
             </p>
           </div>
-          <Link className="btn btn-outline-secondary btn-sm" to="/usuarios">
+          <Link className="btn btn-outline-secondary btn-sm" to="/evidencia-digital">
             Volver
           </Link>
         </div>
@@ -155,6 +195,18 @@ export function OriginDataPage() {
 
         {result ? (
           <>
+            <IdentitySummaryCard
+              eyebrow="Buque"
+              title={result.vessel?.name || `MMSI ${result.mmsi || mmsi}`}
+              subtitle={
+                result.vessel?.inRegistry
+                  ? result.vessel?.registry?.vesselType || "En la base de buques"
+                  : "Fuera de la base de buques"
+              }
+              note={vesselNote(result.vessel)}
+              fields={vesselFields(result.vessel || { mmsi: result.mmsi })}
+            />
+
             <div
               className={`alert ${
                 result.evidenceIntact ? "alert-success" : "alert-warning"
@@ -272,8 +324,11 @@ export function OriginDataPage() {
                           <td className="small">
                             {formatUtc(msg.messageTime)}
                           </td>
-                          <td className="small font-monospace text-break">
-                            {msg.rawSha256}
+                          <td
+                            className="small font-monospace"
+                            title={msg.rawSha256}
+                          >
+                            {shortHash(msg.rawSha256)}
                           </td>
                           <td>
                             {check?.matches ? (

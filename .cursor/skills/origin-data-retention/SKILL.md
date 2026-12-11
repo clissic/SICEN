@@ -17,7 +17,7 @@ Doc de producto: `docs/dominio-maritimo-y-evidencia-digital.md`
 | Consulta / pin | `services/originData.service.js` |
 | Modelos | `aisRawMessages`, `aisSignalGaps`, `providerResponses`, `simulationRuns` |
 | API admin | `/api/originData/ais`, `/pin`, `/unpin`, `/simulations/:jobId` |
-| UI | `/usuarios/datos-origen` (`OriginDataPage.jsx`) |
+| UI | `/evidencia-digital/datos-origen` (`OriginDataPage.jsx`; menú Áreas de Gestión → Evidencia digital). La consulta devuelve `vessel` (base de buques + identidad AIS del rango) y la ficha va arriba de las tablas. |
 | Hash | `utils/originHash.js` (`node:crypto`) |
 
 ## Retención (defaults)
@@ -44,6 +44,7 @@ TTL Mongo con `expireAt` + índice parcial `pinned: false`. Fijar (`POST /pin`) 
 - `await` al writer dentro de `handleUpstreamMessage` o el UDP NMEA.
 - Borrar crudos al podar el Map de 30 min del bridge (son capas distintas).
 - Exponer la consulta sin `adminGuarded`.
+- Poner `index: true` en `expireAt` además de `schema.index({ expireAt: 1 }, { expireAfterSeconds: 0, … })`. Mongoose descarta el duplicado y el TTL no se aplica.
 
 ## Ejemplos vivos
 

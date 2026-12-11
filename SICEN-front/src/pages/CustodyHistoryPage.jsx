@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { custodyEntityHistory, custodyVerifyChain } from "../api/client.js";
+import { custodyEntityHistory } from "../api/client.js";
 import { EvidencePackageActions } from "../components/EvidencePackageActions.jsx";
+import { IdentitySummaryCard, shortHash } from "../components/IdentitySummaryCard.jsx";
 import { Layout } from "../components/Layout.jsx";
 
 const ENTITY_OPTIONS = [
@@ -42,13 +43,8 @@ export function CustodyHistoryPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
-  const [chainOnly, setChainOnly] = useState(null);
 
-  const chainOk = useMemo(() => {
-    if (result) return Boolean(result.chainIntact);
-    if (chainOnly) return Boolean(chainOnly.chainIntact);
-    return null;
-  }, [result, chainOnly]);
+  const chainOk = result ? Boolean(result.chainIntact) : null;
 
   async function handleSearch(e) {
     e.preventDefault();
@@ -59,26 +55,12 @@ export function CustodyHistoryPage() {
     }
     setLoading(true);
     setError("");
-    setChainOnly(null);
     try {
       const data = await custodyEntityHistory(entityType, id);
       setResult(data);
     } catch (err) {
       setResult(null);
       setError(err?.message || "No se pudo obtener el historial de custodia.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleVerifyChain() {
-    setLoading(true);
-    setError("");
-    try {
-      const data = await custodyVerifyChain();
-      setChainOnly(data);
-    } catch (err) {
-      setError(err?.message || "No se pudo verificar la cadena.");
     } finally {
       setLoading(false);
     }
@@ -98,7 +80,7 @@ export function CustodyHistoryPage() {
               huellas y estado de la cadena global.
             </p>
           </div>
-          <Link className="btn btn-outline-secondary btn-sm" to="/usuarios">
+          <Link className="btn btn-outline-secondary btn-sm" to="/evidencia-digital">
             Volver
           </Link>
         </div>
@@ -134,21 +116,13 @@ export function CustodyHistoryPage() {
               autoComplete="off"
             />
           </div>
-          <div className="col-12 col-md-4 d-flex flex-wrap gap-2">
+          <div className="col-12 col-md-4">
             <button
               type="submit"
-              className="btn btn-primary"
+              className="btn btn-primary w-100"
               disabled={loading}
             >
               Consultar historial
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline-primary"
-              disabled={loading}
-              onClick={handleVerifyChain}
-            >
-              Verificar cadena
             </button>
           </div>
         </form>
@@ -179,14 +153,12 @@ export function CustodyHistoryPage() {
                 {chainOk
                   ? "La cadena de custodia está intacta."
                   : "La cadena de custodia está rota."}
-                {result?.chain?.total != null || chainOnly?.total != null ? (
+                {result?.chain?.total != null ? (
                   <div className="small">
-                    Entradas globales:{" "}
-                    {result?.chain?.total ?? chainOnly?.total}
-                    {(result?.chain?.brokenAt || chainOnly?.brokenAt) &&
-                      ` · Rotura en secuencia ${
-                        result?.chain?.brokenAt ?? chainOnly?.brokenAt
-                      }`}
+                    Entradas globales: {result.chain.total}
+                    {result.chain.brokenAt
+                      ? ` · Rotura en secuencia ${result.chain.brokenAt}`
+                      : ""}
                   </div>
                 ) : null}
               </div>
@@ -196,6 +168,29 @@ export function CustodyHistoryPage() {
 
         {result ? (
           <>
+            {result.subject ? (
+              <IdentitySummaryCard
+                eyebrow={
+                  result.subject.kind === "vessel" ||
+                  result.subject.kind === "inspection"
+                    ? "Buque del caso"
+                    : result.subject.kind === "person"
+                      ? "Persona del caso"
+                      : result.subject.kind === "vehicle"
+                        ? "Vehículo del caso"
+                        : "Caso"
+                }
+                title={result.subject.title}
+                subtitle={result.subject.subtitle}
+                note={
+                  result.subject.found
+                    ? ""
+                    : "El historial de abajo corresponde al identificador consultado."
+                }
+                fields={result.subject.fields}
+              />
+            ) : null}
+
             <div
               className={`alert ${
                 result.evidenceIntact ? "alert-success" : "alert-warning"
@@ -221,8 +216,11 @@ export function CustodyHistoryPage() {
                     {hashChecks.map((item) => (
                       <tr key={`${item.url}-${item.sha256}`}>
                         <td className="small text-break">{item.url || "—"}</td>
-                        <td className="small font-monospace text-break">
-                          {item.sha256 || "—"}
+                        <td
+                          className="small font-monospace"
+                          title={item.sha256 || ""}
+                        >
+                          {shortHash(item.sha256)}
                         </td>
                         <td>
                           {item.matches ? (
@@ -274,11 +272,17 @@ export function CustodyHistoryPage() {
                         <td className="small">{entry.actorEmail || "—"}</td>
                         <td className="small">{entry.actorRole || "—"}</td>
                         <td className="small">{entry.ip || "—"}</td>
-                        <td className="small font-monospace text-break">
-                          {entry.beforeHash || "—"}
+                        <td
+                          className="small font-monospace"
+                          title={entry.beforeHash || ""}
+                        >
+                          {shortHash(entry.beforeHash)}
                         </td>
-                        <td className="small font-monospace text-break">
-                          {entry.afterHash || "—"}
+                        <td
+                          className="small font-monospace"
+                          title={entry.afterHash || ""}
+                        >
+                          {shortHash(entry.afterHash)}
                         </td>
                       </tr>
                     ))

@@ -63,6 +63,7 @@ import { UpdateUserPage } from "./pages/UpdateUserPage.jsx";
 import { DeleteUserPage } from "./pages/DeleteUserPage.jsx";
 import { CustodyHistoryPage } from "./pages/CustodyHistoryPage.jsx";
 import { OriginDataPage } from "./pages/OriginDataPage.jsx";
+import { EvidenciaDigitalMenuPage } from "./pages/EvidenciaDigitalMenuPage.jsx";
 import { NotFoundPage } from "./pages/NotFoundPage.jsx";
 import { EstadoRectorPuertosPage } from "./pages/EstadoRectorPuertosPage.jsx";
 import { CentinelaPage } from "./pages/CentinelaPage.jsx";
@@ -76,6 +77,7 @@ import { OserpAltaPage } from "./pages/OserpAltaPage.jsx";
 import { OserpCodesPage } from "./pages/OserpCodesPage.jsx";
 import { OserpDeficiencyAssistantPage } from "./pages/OserpDeficiencyAssistantPage.jsx";
 import { ManualUsuarioPage } from "./pages/ManualUsuarioPage.jsx";
+import { PresentacionPage } from "./pages/PresentacionPage.jsx";
 import { UserTutorialRequiredPage } from "./pages/UserTutorialRequiredPage.jsx";
 
 function Landing() {
@@ -143,6 +145,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <ManualUsuarioPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/presentacion"
+        element={
+          <ProtectedRoute superAdmin>
+            <PresentacionPage />
           </ProtectedRoute>
         }
       />
@@ -655,7 +665,15 @@ export default function App() {
         }
       />
       <Route
-        path="/usuarios/custodia"
+        path="/evidencia-digital"
+        element={
+          <ProtectedRoute admin>
+            <EvidenciaDigitalMenuPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/evidencia-digital/custodia"
         element={
           <ProtectedRoute admin>
             <CustodyHistoryPage />
@@ -663,10 +681,26 @@ export default function App() {
         }
       />
       <Route
-        path="/usuarios/datos-origen"
+        path="/evidencia-digital/datos-origen"
         element={
           <ProtectedRoute admin>
             <OriginDataPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/usuarios/custodia"
+        element={
+          <ProtectedRoute admin>
+            <Navigate to="/evidencia-digital/custodia" replace />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/usuarios/datos-origen"
+        element={
+          <ProtectedRoute admin>
+            <Navigate to="/evidencia-digital/datos-origen" replace />
           </ProtectedRoute>
         }
       />

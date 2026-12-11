@@ -14,7 +14,7 @@ const schema = new Schema(
     pinLabel: { type: String, default: "", trim: true },
     pinnedAt: { type: Date, default: null },
     pinnedBy: { type: String, default: "", trim: true },
-    expireAt: { type: Date, default: null, index: true },
+    expireAt: { type: Date, default: null },
   },
   { timestamps: false, versionKey: false }
 );

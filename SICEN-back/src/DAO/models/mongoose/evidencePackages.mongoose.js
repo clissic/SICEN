@@ -24,7 +24,7 @@ const schema = new Schema(
       match: /^[a-f0-9]{64}$/,
     },
     sizeBytes: { type: Number, required: true, min: 0 },
-    downloadExpiresAt: { type: Date, required: true, index: true },
+    downloadExpiresAt: { type: Date, required: true },
     signingAlg: { type: String, default: "ed25519" },
     keyVersion: { type: String, default: "v1" },
     manifestSummary: { type: Schema.Types.Mixed, default: {} },

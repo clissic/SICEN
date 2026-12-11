@@ -1,0 +1,115 @@
+.presentacion {
+  --pres-ink: var(--bs-body-color);
+  --pres-rule: var(--bs-border-color);
+  max-width: 52rem;
+  margin: 0 auto;
+  color: var(--pres-ink);
+}
+
+.presentacion__kicker {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--bs-secondary-color);
+  margin-bottom: 0.35rem;
+}
+
+.presentacion h1 {
+  font-size: 1.85rem;
+  line-height: 1.2;
+  margin-bottom: 0.5rem;
+}
+
+.presentacion h2 {
+  font-size: 1.35rem;
+  margin: 2.25rem 0 0.75rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--pres-rule);
+}
+
+.presentacion h3 {
+  font-size: 1.05rem;
+  margin: 1.35rem 0 0.45rem;
+}
+
+.presentacion p,
+.presentacion li {
+  line-height: 1.55;
+}
+
+.presentacion__lead {
+  font-size: 1.05rem;
+}
+
+.presentacion__toc {
+  border: 1px solid var(--pres-rule);
+  border-radius: 0.4rem;
+  padding: 0.85rem 1rem 0.4rem;
+  margin: 1.25rem 0 0.5rem;
+  background: color-mix(in srgb, var(--bs-body-bg) 88%, var(--bs-secondary-bg));
+}
+
+.presentacion__toc ol {
+  margin-bottom: 0.4rem;
+  padding-left: 1.2rem;
+}
+
+.presentacion__toc a {
+  text-decoration: none;
+}
+
+.presentacion__toc a:hover {
+  text-decoration: underline;
+}
+
+.presentacion__note {
+  border-left: 3px solid var(--bs-primary);
+  padding: 0.55rem 0.85rem;
+  margin: 1rem 0;
+  background: color-mix(in srgb, var(--bs-primary) 8%, var(--bs-body-bg));
+}
+
+.presentacion table {
+  font-size: 0.92rem;
+}
+
+.presentacion table th {
+  font-weight: 600;
+}
+
+.presentacion pre {
+  padding: 0.75rem 1rem;
+  border-radius: 0.4rem;
+  background: var(--bs-secondary-bg);
+  overflow-x: auto;
+}
+
+.presentacion pre code {
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.presentacion ol.presentacion__steps > li {
+  margin-bottom: 0.65rem;
+}
+
+.presentacion ol.presentacion__steps > li strong {
+  display: block;
+}
+
+@media print {
+  .presentacion__actions {
+    display: none !important;
+  }
+
+  .presentacion a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .presentacion h2 {
+    break-after: avoid;
+  }
+}
