@@ -93,7 +93,7 @@ la tarjeta es `/mi-unidad/${division.slug}/${item.slug}/${child.slug}`.
   al asignar) y se muestra solo de lectura. Mismo formulario para fluvial
   y terrestre por ahora.
 - Pestaña **Estadísticas**: subpestañas **Combustibles**, **Registro diario**,
-  **Registro semanal** y **Registro mensual** (semanal/mensual: a desarrollar).
+  **Registro semanal**, **Registro mensual** y **Reportes**.
   - **Combustibles**: consumo de patrullas **cumplidas**, orden año → mes →
     unidad → tipo. Navegación de año (flechas + modal). Total del año +
     grilla 2×2 por tipo (Super 95, Premium 97, 50S, 10S). Grilla de 12
@@ -107,12 +107,68 @@ la tarjeta es `/mi-unidad/${division.slug}/${item.slug}/${child.slug}`.
     `GET /api/borderPatrols?year=` (sin month) trae el año completo.
     Componente: `BorderPatrolFuelStats.jsx`.
   - **Registro diario**: calendario del mes (misma estética que
-    Planificación) para elegir el día. Debajo, KPIs del día (solo
-    cumplidas): personal en la misión, averías, millas náuticas (fluviales),
+    Planificación) para elegir el día. Cada celda muestra el número y la
+    palabra **Cumplidas**, **No cumplidas** y **Pendientes**, sin ícono.
+    El cero va atenuado. Debajo, tres cajas en fila con ícono (tick, cruz
+    y reloj) y el total del día de todas
+    las asignadas: **Cumplidas** (`fulfilled`), **No cumplidas**
+    (`missed`) y **Pendientes** (`planned`). Después, KPIs solo de
+    cumplidas: personal en la misión, averías, millas náuticas (fluviales),
     kilómetros (terrestres) y tabla por zona (mercantes, deportivas,
     pesqueros, embarcaciones registradas, personas identificadas): las 3
-    zonas con el mismo ancho y Total al final. Cumplida fluvial pide MN; terrestre pide
+    zonas con el mismo ancho y Total al final. Sin cumplidas, esas cajas
+    y la tabla no se muestran. Cumplida fluvial pide MN; terrestre pide
     `distanceKm`. Componente: `BorderPatrolDailyRegistry.jsx`.
+    El resumen (cajas y tabla) está en `PatrolPeriodSummary.jsx`.
+  - **Registro semanal**: primero el año (flechas y modal), después los 12
+    meses, después las semanas de ese mes, todas en la misma fila (4 o 5).
+    Semana de lunes a domingo.
+    Entra en el mes si tiene al menos 4 de sus 7 días ahí; el resto puede
+    caer en el mes anterior o el siguiente. Por eso algunos meses muestran
+    4 semanas y otros 5 (por ejemplo enero 2026). Las tarjetas de semana
+    se pueden elegir. Debajo, la tabla trae todas las semanas de ese mes
+    (las que no tienen cumplidas quedan en cero) y la semana elegida
+    resalta la fila, igual que el mes en Registro mensual. Columnas: mes,
+    semana, vehículos
+    disponibles (medios terrestres distintos), embarcaciones disponibles
+    (medios fluviales distintos), combustible aeronáutico (Jet A-1), gas oil
+    (50S + 10S), nafta (Super 95 + Premium 97) en litros, personas
+    identificadas, controladas (deportivas + mercantes + pesqueros) y
+    registradas. La carga pide el mes elegido y los dos vecinos.
+    Componente: `BorderPatrolWeeklyRegistry.jsx`. `buildWeeklySheet`.
+    Las semanas salen de `monthMajorityWeeks`. El navegador de año y la
+    grilla de meses están en `BorderPatrolYearMonthNav.jsx`.
+  - **Registro mensual**: el mismo navegador de año (flechas y modal) y la
+    grilla de 12 meses: 2 filas de 6 en desktop y 3 filas de 4 en tablet.
+    Cada botón muestra Cumplidas, No cumplidas y
+    Pendientes de las patrullas con fecha en ese mes. Debajo, una tabla con
+    los 12 meses: Mes, Total de vehículos, Total de embarcaciones e Incidentes
+    registrados. Elegir un mes arriba resalta esa fila. Vehículos y
+    embarcaciones son medios distintos de las cumplidas; los incidentes suman
+    `incidentCount`. Carga el año con `GET /api/borderPatrols?year=`.
+    Componente: `BorderPatrolMonthlyRegistry.jsx`. Conteos:
+    `countPatrolsByMonth` y `buildYearIndicators`.
+  - **Reportes**: al lado de Registro mensual. Mismo navegador de año y mes.
+    El reporte es del mes elegido. Carga ese año y el anterior
+    (`GET /api/borderPatrols?year=`) para la diferencia de enero y la
+    comparación con el mismo mes del año previo. Primero va el informe en
+    tablas y después las gráficas. Las gráficas usan Chart.js y
+    react-chartjs-2, la misma biblioteca que usuarios y buques
+    (`reportChartTheme.js`): averías del mes y diferencia; personas identificadas y
+    diferencia; controladas contra registradas; vehículos distintos y
+    embarcaciones distintas en los 12 meses (el mes elegido queda marcado);
+    variación porcentual de litros de combustible contra el mes anterior;
+    millas náuticas y kilómetros en series separadas, cada una con su eje
+    (no se suman).
+    El informe tiene Personal, Medios, Resultados y Eficacia.
+    La eficacia es cumplidas sobre asignadas de PRENA y de COMFLO, usando
+    `highCommand` de `unitNames`. No se calculan horas hombre, el porcentaje
+    sobre un cupo asignado ni el promedio diario de buques.
+    Componente: `BorderPatrolReports.jsx`. Cálculo: `buildPatrolReport`.
+    Al final de las gráficas, **Exportar reporte** baja un `.docx`
+    (`reporte-<mes>-<año>.docx`) con el informe y las gráficas en PNG.
+    Textos: `buildReportDocumentModel`. Archivo: `downloadPatrolReport.js`
+    (biblioteca `docx`).
 - Pestaña **Agregar patrulla**: unidad, tipo, patrulla (número y detalle, por
   ejemplo «1 - Terminal TCP hasta Acceso Norte») y fecha. Cada campo se
   habilita cuando el anterior tiene un valor. Sin unidad, Tipo muestra

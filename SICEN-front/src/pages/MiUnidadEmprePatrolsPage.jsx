@@ -5,6 +5,9 @@ import { ErrorAlert } from "../components/ErrorAlert.jsx";
 import { BorderPatrolEditModal } from "../components/borderPatrol/BorderPatrolEditModal.jsx";
 import { BorderPatrolDailyRegistry } from "../components/borderPatrol/BorderPatrolDailyRegistry.jsx";
 import { BorderPatrolFuelStats } from "../components/borderPatrol/BorderPatrolFuelStats.jsx";
+import { BorderPatrolMonthlyRegistry } from "../components/borderPatrol/BorderPatrolMonthlyRegistry.jsx";
+import { BorderPatrolReports } from "../components/borderPatrol/BorderPatrolReports.jsx";
+import { BorderPatrolWeeklyRegistry } from "../components/borderPatrol/BorderPatrolWeeklyRegistry.jsx";
 import { BorderPatrolInfoModal } from "../components/borderPatrol/BorderPatrolInfoModal.jsx";
 import { BorderPatrolMonthNav } from "../components/borderPatrol/BorderPatrolMonthNav.jsx";
 import {
@@ -280,6 +283,18 @@ function PatrolsScreen({ resolved }) {
   const [statsYear, setStatsYear] = useState(today.getFullYear());
   const [dailyYear, setDailyYear] = useState(today.getFullYear());
   const [dailyMonth, setDailyMonth] = useState(today.getMonth() + 1);
+  const [weeklyYear, setWeeklyYear] = useState(today.getFullYear());
+  const [weeklyMonth, setWeeklyMonth] = useState(today.getMonth() + 1);
+  const [monthlyYear, setMonthlyYear] = useState(today.getFullYear());
+  const [monthlyMonth, setMonthlyMonth] = useState(today.getMonth() + 1);
+  const [monthlyPatrols, setMonthlyPatrols] = useState([]);
+  const [monthlyLoading, setMonthlyLoading] = useState(false);
+  const [reportYear, setReportYear] = useState(today.getFullYear());
+  const [reportMonth, setReportMonth] = useState(today.getMonth() + 1);
+  const [reportPatrols, setReportPatrols] = useState([]);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [weeklyPatrols, setWeeklyPatrols] = useState([]);
+  const [weeklyLoading, setWeeklyLoading] = useState(false);
   const [tab, setTab] = useState("plan");
   const [statsSubTab, setStatsSubTab] = useState("combustibles");
   const [patrols, setPatrols] = useState([]);
@@ -369,6 +384,99 @@ function PatrolsScreen({ resolved }) {
       cancelled = true;
     };
   }, [tab, statsSubTab, dailyYear, dailyMonth]);
+
+  useEffect(() => {
+    if (tab !== "stats" || statsSubTab !== "semanal") return undefined;
+    let cancelled = false;
+    setWeeklyLoading(true);
+    setErr("");
+    const prev = shiftMonth(weeklyYear, weeklyMonth, -1);
+    const next = shiftMonth(weeklyYear, weeklyMonth, 1);
+    Promise.all([
+      listBorderPatrols({ year: weeklyYear, month: weeklyMonth }),
+      listBorderPatrols(prev),
+      listBorderPatrols(next),
+    ])
+      .then((responses) => {
+        if (cancelled) return;
+        const byId = new Map();
+        for (const data of responses) {
+          for (const patrol of data?.patrols || []) {
+            const id = String(patrol?._id || patrol?.id || "");
+            if (!id) continue;
+            byId.set(id, patrol);
+          }
+        }
+        setWeeklyPatrols([...byId.values()]);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        setWeeklyPatrols([]);
+        setErr(e?.message || "No se pudo cargar el registro semanal.");
+      })
+      .finally(() => {
+        if (!cancelled) setWeeklyLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, statsSubTab, weeklyYear, weeklyMonth]);
+
+  useEffect(() => {
+    if (tab !== "stats" || statsSubTab !== "mensual") return undefined;
+    let cancelled = false;
+    setMonthlyLoading(true);
+    setErr("");
+    listBorderPatrols({ year: monthlyYear })
+      .then((data) => {
+        if (cancelled) return;
+        setMonthlyPatrols(Array.isArray(data?.patrols) ? data.patrols : []);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        setMonthlyPatrols([]);
+        setErr(e?.message || "No se pudo cargar el registro mensual.");
+      })
+      .finally(() => {
+        if (!cancelled) setMonthlyLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, statsSubTab, monthlyYear]);
+
+  useEffect(() => {
+    if (tab !== "stats" || statsSubTab !== "reportes") return undefined;
+    let cancelled = false;
+    setReportLoading(true);
+    setErr("");
+    Promise.all([
+      listBorderPatrols({ year: reportYear }),
+      listBorderPatrols({ year: reportYear - 1 }),
+    ])
+      .then((responses) => {
+        if (cancelled) return;
+        const byId = new Map();
+        responses.forEach((data, responseIndex) => {
+          (data?.patrols || []).forEach((patrol, patrolIndex) => {
+            const id = String(patrol?._id || patrol?.id || "");
+            byId.set(id || `${responseIndex}:${patrolIndex}`, patrol);
+          });
+        });
+        setReportPatrols([...byId.values()]);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        setReportPatrols([]);
+        setErr(e?.message || "No se pudo cargar el reporte.");
+      })
+      .finally(() => {
+        if (!cancelled) setReportLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, statsSubTab, reportYear]);
 
   useEffect(() => {
     let cancelled = false;
@@ -796,6 +904,7 @@ function PatrolsScreen({ resolved }) {
                 { id: "diario", label: "Registro diario" },
                 { id: "semanal", label: "Registro semanal" },
                 { id: "mensual", label: "Registro mensual" },
+                { id: "reportes", label: "Reportes" },
               ].map((item) => (
                 <li className="nav-item" key={item.id} role="presentation">
                   <button
@@ -835,9 +944,35 @@ function PatrolsScreen({ resolved }) {
                 patrols={dailyPatrols}
                 loading={dailyLoading}
               />
-            ) : (
-              <p className="text-muted mb-0">Contenido en preparación.</p>
-            )}
+            ) : statsSubTab === "semanal" ? (
+              <BorderPatrolWeeklyRegistry
+                year={weeklyYear}
+                month={weeklyMonth}
+                onYearChange={setWeeklyYear}
+                onMonthChange={setWeeklyMonth}
+                patrols={weeklyPatrols}
+                loading={weeklyLoading}
+              />
+            ) : statsSubTab === "mensual" ? (
+              <BorderPatrolMonthlyRegistry
+                year={monthlyYear}
+                month={monthlyMonth}
+                onYearChange={setMonthlyYear}
+                onMonthChange={setMonthlyMonth}
+                patrols={monthlyPatrols}
+                loading={monthlyLoading}
+              />
+            ) : statsSubTab === "reportes" ? (
+              <BorderPatrolReports
+                year={reportYear}
+                month={reportMonth}
+                onYearChange={setReportYear}
+                onMonthChange={setReportMonth}
+                patrols={reportPatrols}
+                loading={reportLoading}
+                unitNames={unitNames}
+              />
+            ) : null}
           </section>
         ) : (
           <section aria-label="Agregar patrulla">

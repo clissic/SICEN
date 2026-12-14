@@ -273,24 +273,39 @@ html[data-bs-theme="dark"] .login-panel__meta-jpc img {
 @media (max-width: 991.98px) {
   .login-page {
     grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto;
+    align-content: center;
+    justify-items: center;
+    padding: 4.5rem 0 2rem;
   }
 
   .login-brand {
     min-height: auto;
-    padding: 2rem 1.25rem 1.5rem;
+    padding: 0 1.25rem 0.25rem;
+    gap: 0.75rem;
+  }
+
+  .login-brand__inner {
+    gap: 0.75rem;
   }
 
   .login-brand__logo-wrap {
-    width: min(11rem, 42vw);
+    width: min(8.5rem, 34vw);
   }
 
   .login-brand__title-name {
-    font-size: clamp(2rem, 9vw, 2.5rem);
+    font-size: clamp(1.85rem, 8vw, 2.35rem);
   }
 
   .login-panel {
-    padding-top: 2.5rem;
-    padding-bottom: 2.5rem;
+    justify-content: flex-start;
+    width: min(24rem, 100%);
+    padding: 0.75rem 1.25rem 1.5rem;
+  }
+
+  .login-panel__theme {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
   }
 }

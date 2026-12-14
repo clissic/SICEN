@@ -650,40 +650,50 @@ table.empre-patrol-grid {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.1rem;
+  gap: 0.12rem;
   margin-top: 0.35rem;
-  min-height: 2.4rem;
 }
 
-.empre-daily-day__count {
-  font-size: 1.35rem;
-  font-weight: 700;
-  line-height: 1.1;
+.empre-daily-mark {
+  display: flex;
+  align-items: baseline;
+  gap: 0.28rem;
+  width: 100%;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
 
-.empre-daily-day__caption {
-  font-size: 0.72rem;
+.empre-daily-mark__n {
+  flex: 0 0 auto;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.empre-daily-mark__label {
+  font-size: 0.62rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  line-height: 1.15;
+}
+
+.empre-daily-mark.is-zero,
+html[data-bs-theme="dark"] .empre-daily-mark.is-zero {
   color: var(--bs-secondary-color);
+  opacity: 0.72;
 }
 
-.empre-daily-day__caption.is-muted {
+.empre-daily-mark.is-zero .empre-daily-mark__n {
   font-weight: 500;
-  text-transform: none;
-  letter-spacing: 0;
-  opacity: 0.75;
-}
-
-.empre-daily-day.is-empty-data .empre-daily-day__body {
-  opacity: 0.85;
 }
 
 .empre-daily-detail {
   border-top: 1px solid var(--bs-border-color);
   padding-top: 1rem;
+}
+
+.empre-daily-status {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
 }
 
 .empre-daily-kpis {
@@ -709,11 +719,18 @@ table.empre-patrol-grid {
 }
 
 .empre-daily-kpi__value {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   font-size: 1.45rem;
   font-weight: 700;
   line-height: 1.2;
   margin-top: 0.2rem;
   font-variant-numeric: tabular-nums;
+}
+
+.empre-daily-kpi__value .material-symbols-outlined {
+  font-size: 1.35rem;
 }
 
 .empre-daily-kpi__hint {
@@ -757,14 +774,209 @@ table.empre-patrol-grid {
   background: color-mix(in srgb, var(--bs-secondary-bg) 65%, transparent);
 }
 
+.empre-week-months {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.empre-week-month {
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.4rem;
+  background: var(--bs-body-bg);
+  color: inherit;
+  padding: 0.4rem 0.25rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.empre-week-month.is-selected {
+  border-color: var(--bs-primary);
+  box-shadow: inset 0 0 0 1px var(--bs-primary);
+}
+
+.empre-week-months--stats {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.empre-week-month--stats {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding: 0.65rem 0.7rem;
+  text-align: left;
+}
+
+.empre-week-month__name {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.empre-week-list {
+  display: grid;
+  grid-template-columns: repeat(var(--empre-week-cols, 4), minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.empre-week-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  background: var(--bs-body-bg);
+  color: inherit;
+  padding: 0.7rem 0.75rem;
+  cursor: pointer;
+}
+
+.empre-week-card.is-selected {
+  border-color: var(--bs-primary);
+  box-shadow: inset 0 0 0 1px var(--bs-primary);
+}
+
+.empre-week-card__title {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.empre-week-card__range {
+  font-size: 0.75rem;
+  color: var(--bs-secondary-color);
+  margin-bottom: 0.25rem;
+}
+
+.empre-week-sheet th,
+.empre-week-sheet td {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+.empre-week-sheet thead th {
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-transform: uppercase;
+  white-space: normal;
+  min-width: 6.2rem;
+}
+
+.empre-week-sheet tbody th {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.empre-month-sheet tr.is-selected th,
+.empre-month-sheet tr.is-selected td {
+  background: color-mix(in srgb, var(--bs-primary) 18%, var(--bs-body-bg));
+}
+
+.empre-report-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.empre-report-card {
+  margin: 0;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+  background: var(--bs-body-bg);
+  padding: 0.85rem 0.9rem 0.75rem;
+}
+
+.empre-report-card--wide {
+  grid-column: 1 / -1;
+}
+
+.empre-report-card__title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 0.75rem;
+}
+
+.empre-report-export .material-symbols-outlined {
+  font-size: 1.15rem;
+  vertical-align: middle;
+  margin-right: 0.35rem;
+}
+
+.empre-report-canvas {
+  position: relative;
+  height: 240px;
+}
+
+.empre-report-card--wide .empre-report-canvas {
+  height: 280px;
+}
+
+.empre-report-compare {
+  color: var(--bs-secondary-color);
+  font-weight: 400;
+}
+
+.empre-report-block h3 {
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin: 1.15rem 0 0.4rem;
+}
+
+.empre-report-block th {
+  width: 42%;
+  font-weight: 600;
+}
+
+@media (max-width: 767.98px) {
+  .empre-report-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.empre-week-note {
+  font-size: 0.75rem;
+  font-style: italic;
+  line-height: 1.35;
+}
+
 @media (max-width: 991.98px) {
   .empre-daily-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .empre-week-months {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .empre-week-months--stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 575.98px) {
+  .empre-daily-status,
   .empre-daily-kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .empre-week-months {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .empre-week-months--stats {
+    grid-template-columns: 1fr;
+  }
+
+  .empre-report-grid {
     grid-template-columns: 1fr;
   }
 }

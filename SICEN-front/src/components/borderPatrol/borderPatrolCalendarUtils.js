@@ -35,6 +35,30 @@ export function monthCells(year, month) {
   return cells;
 }
 
+export function monthMajorityWeeks(year, month) {
+  const first = new Date(year, month - 1, 1);
+  const cursor = new Date(first);
+  cursor.setDate(cursor.getDate() - ((cursor.getDay() + 6) % 7));
+  const last = new Date(year, month - 1, daysInMonth(year, month));
+  const weeks = [];
+
+  while (cursor <= last) {
+    const days = [];
+    let inMonth = 0;
+    for (let offset = 0; offset < 7; offset += 1) {
+      const date = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + offset);
+      days.push(isoDate(date.getFullYear(), date.getMonth() + 1, date.getDate()));
+      if (date.getFullYear() === year && date.getMonth() + 1 === month) inMonth += 1;
+    }
+    if (inMonth >= 4) {
+      weeks.push({ start: days[0], end: days[6], days, inMonth });
+    }
+    cursor.setDate(cursor.getDate() + 7);
+  }
+
+  return weeks;
+}
+
 export function shiftMonth(year, month, delta) {
   const d = new Date(year, month - 1 + delta, 1);
   return { year: d.getFullYear(), month: d.getMonth() + 1 };
