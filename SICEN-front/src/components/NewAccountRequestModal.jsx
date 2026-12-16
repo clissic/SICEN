@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { newAccountRequest } from "../api/client.js";
 import {
+  ACCOUNT_CREATION_SUSPENDED,
+  ACCOUNT_CREATION_SUSPENDED_MSG,
+} from "../constants/accountCreation.js";
+import {
   NEW_ACCOUNT_TYPES,
   NEW_ACCOUNT_WIZARD_STEPS,
   isNautaAccountType,
@@ -59,6 +63,49 @@ export function NewAccountRequestModal({ open, onClose }) {
   }, [open]);
 
   if (!open) return null;
+
+  if (ACCOUNT_CREATION_SUSPENDED) {
+    return (
+      <div
+        className="modal fade show d-block new-account-modal"
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="new-account-modal-title"
+        style={{ background: "rgba(0,0,0,0.45)" }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
+        <div className="modal-dialog modal-dialog-centered new-account-modal__dialog my-3">
+          <div className="modal-content">
+            <div className="modal-header">
+              <h2
+                className="modal-title new-account-modal__title"
+                id="new-account-modal-title"
+              >
+                Solicitar cuenta
+              </h2>
+              <button
+                type="button"
+                className="btn-close"
+                aria-label="Cerrar"
+                onClick={onClose}
+              />
+            </div>
+            <div className="modal-body">
+              <p className="mb-0">{ACCOUNT_CREATION_SUSPENDED_MSG}</p>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-primary" onClick={onClose}>
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   function setField(key, value) {
     setForm((f) => ({ ...f, [key]: value }));

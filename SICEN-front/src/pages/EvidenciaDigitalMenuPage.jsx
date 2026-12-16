@@ -3,6 +3,18 @@ import { Layout } from "../components/Layout.jsx";
 
 const ICON_TILE = { fontSize: "0.95rem", marginTop: "0.15rem" };
 
+function MenuTileIcon({ name }) {
+  return (
+    <span
+      className="menu-tile-icon me-1 px-2 py-1 border border-secondary rounded-1 bg-secondary text-white flex-shrink-0"
+      style={ICON_TILE}
+      aria-hidden
+    >
+      <span className="material-symbols-outlined">{name}</span>
+    </span>
+  );
+}
+
 /** Anexo D (UNODC), servido desde `public/files`. */
 const MDA_MANUAL_HREF =
   "/files/Annex%20D%20-%20MANUAL%20MARITIME%20DOMAIN%20AWARENESS%20AND%20DIGITAL%20EVIDENCE.pdf";
@@ -24,13 +36,7 @@ export function EvidenciaDigitalMenuPage() {
               <div className="card h-100 shadow-sm">
                 <div className="card-body">
                   <div className="d-flex align-items-start gap-2">
-                    <span
-                      className="material-symbols-outlined me-1 px-2 py-1 border border-secondary rounded-1 bg-secondary text-white flex-shrink-0"
-                      style={ICON_TILE}
-                      aria-hidden
-                    >
-                      policy
-                    </span>
+                    <MenuTileIcon name="policy" />
                     <div className="min-w-0">
                       <div className="fw-semibold text-body">CADENA DE CUSTODIA</div>
                       <div className="text-muted small">
@@ -51,13 +57,7 @@ export function EvidenciaDigitalMenuPage() {
               <div className="card h-100 shadow-sm">
                 <div className="card-body">
                   <div className="d-flex align-items-start gap-2">
-                    <span
-                      className="material-symbols-outlined me-1 px-2 py-1 border border-secondary rounded-1 bg-secondary text-white flex-shrink-0"
-                      style={ICON_TILE}
-                      aria-hidden
-                    >
-                      satellite_alt
-                    </span>
+                    <MenuTileIcon name="satellite_alt" />
                     <div className="min-w-0">
                       <div className="fw-semibold text-body">DATOS DE ORIGEN</div>
                       <div className="text-muted small">
@@ -80,13 +80,7 @@ export function EvidenciaDigitalMenuPage() {
               <div className="card h-100 shadow-sm">
                 <div className="card-body">
                   <div className="d-flex align-items-start gap-2">
-                    <span
-                      className="material-symbols-outlined me-1 px-2 py-1 border border-secondary rounded-1 bg-secondary text-white flex-shrink-0"
-                      style={ICON_TILE}
-                      aria-hidden
-                    >
-                      menu_book
-                    </span>
+                    <MenuTileIcon name="menu_book" />
                     <div className="min-w-0">
                       <div className="fw-semibold text-body">MANUAL UNODC</div>
                       <div className="text-muted small">

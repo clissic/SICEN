@@ -5,6 +5,10 @@ import { logger } from "../utils/logger.js";
 import { signAccessToken, verifyAccessToken } from "../utils/jwt.util.js";
 import { mergeUserStatesFromDocument } from "../constants/userStates.js";
 import {
+  ARMADA_EMAIL_REQUIRED_MSG,
+  isArmadaMilUyEmail,
+} from "../constants/accountCreation.js";
+import {
   buildMfaChallengeResponse,
   confirmEnrollment,
   disableMfa,
@@ -79,6 +83,19 @@ class SessionsController {
 
   async signup(req, res) {
     try {
+      const actor = req.user;
+      if (!actor) {
+        return res.status(401).json({
+          ok: false,
+          msg: "Debe iniciar sesión.",
+        });
+      }
+      if (actor.role !== "admin" && actor.role !== "superAdmin") {
+        return res.status(403).json({
+          ok: false,
+          msg: "Se requiere rol de administrador para crear una cuenta.",
+        });
+      }
       const {
         avatar,
         first_name,
@@ -94,6 +111,12 @@ class SessionsController {
         });
       }
       const normalizedEmail = String(email).trim().toLowerCase();
+      if (!isArmadaMilUyEmail(normalizedEmail)) {
+        return res.status(400).json({
+          ok: false,
+          msg: ARMADA_EMAIL_REQUIRED_MSG,
+        });
+      }
       const existing = await UserMongoose.findOne({
         email: {
           $regex: new RegExp(

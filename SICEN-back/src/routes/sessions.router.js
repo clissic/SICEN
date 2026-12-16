@@ -1,6 +1,6 @@
 import express from "express";
 import { sessionsController } from "../controllers/sessions.controller.js";
-import { optionalJwt } from "../middlewares/auth.js";
+import { checkAdmin, checkLogin, optionalJwt } from "../middlewares/auth.js";
 import { loginOnly } from "../middlewares/authChains.js";
 import { mfaVerifyRateLimit } from "../middlewares/mfaRateLimit.js";
 import { loginRateLimiter } from "../middlewares/rateLimiting.js";
@@ -9,7 +9,12 @@ export const sessionsRouter = express.Router();
 
 sessionsRouter.get("/me", optionalJwt, sessionsController.me);
 
-sessionsRouter.post("/signup", sessionsController.signup);
+sessionsRouter.post(
+  "/signup",
+  checkLogin,
+  checkAdmin,
+  sessionsController.signup
+);
 
 sessionsRouter.post("/login", loginRateLimiter, sessionsController.login);
 

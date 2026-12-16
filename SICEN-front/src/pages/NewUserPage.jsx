@@ -7,6 +7,10 @@ import { UserUnitSelect } from "../components/UserUnitSelect.jsx";
 import { UserAvatarFileInput } from "../components/UserAvatarFileInput.jsx";
 import { RANK_OPTIONS } from "../constants/ranks.js";
 import {
+  ARMADA_EMAIL_REQUIRED_MSG,
+  isArmadaMilUyEmail,
+} from "../constants/accountCreation.js";
+import {
   CREATE_USER_ROLE_OPTIONS_ADMIN,
   CREATE_USER_ROLE_OPTIONS_SUPERADMIN,
   isSkipperRole,
@@ -109,6 +113,10 @@ export function NewUserPage() {
     e.preventDefault();
     setErr("");
     setMsg("");
+    if (!isArmadaMilUyEmail(form.email)) {
+      setErr(ARMADA_EMAIL_REQUIRED_MSG);
+      return;
+    }
     setSubmitting(true);
     try {
       const payload = isSkipperRole(form.role)
@@ -344,13 +352,12 @@ export function NewUserPage() {
                   required
                   value={form.email}
                   onChange={(e) => set("email", e.target.value)}
-                  placeholder={
-                    showSkipperFields
-                      ? "Ej.: nombre@correo.com"
-                      : "Ej.: napellido@armada.mil.uy"
-                  }
+                  placeholder="Ej.: napellido@armada.mil.uy"
                   autoComplete="email"
                 />
+                <div className="form-text">
+                  El email tiene que ser del dominio @armada.mil.uy.
+                </div>
               </div>
 
               <UserAvatarFileInput

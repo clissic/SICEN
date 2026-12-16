@@ -12,6 +12,12 @@ import {
 } from "../constants/userStates.js";
 import { USER_ROLE_SET } from "../constants/userRoles.js";
 import {
+  ACCOUNT_CREATION_SUSPENDED,
+  ACCOUNT_CREATION_SUSPENDED_MSG,
+  ARMADA_EMAIL_REQUIRED_MSG,
+  isArmadaMilUyEmail,
+} from "../constants/accountCreation.js";
+import {
   deleteStoredAvatarFile,
   finalizeAvatarFilename,
 } from "../utils/avatarFiles.js";
@@ -195,6 +201,13 @@ class UsersController {
         return res.status(400).json({
           status: "error",
           msg: "Debe indicar un email válido.",
+          payload: {},
+        });
+      }
+      if (!isArmadaMilUyEmail(normalizedEmail)) {
+        return res.status(400).json({
+          status: "error",
+          msg: ARMADA_EMAIL_REQUIRED_MSG,
           payload: {},
         });
       }
@@ -406,6 +419,12 @@ class UsersController {
 
   async sendNewAccEmail(req, res) {
     try {
+      if (ACCOUNT_CREATION_SUSPENDED) {
+        return res.status(403).json({
+          ok: false,
+          msg: ACCOUNT_CREATION_SUSPENDED_MSG,
+        });
+      }
       const {
         first_name,
         last_name,
@@ -603,6 +622,13 @@ class UsersController {
         return res.status(400).json({
           ok: false,
           msg: "Debe indicar un email válido.",
+        });
+      }
+      if (!isArmadaMilUyEmail(normalizedEmail)) {
+        if (uploadedAvatarPath) deleteStoredAvatarFile(uploadedAvatarPath);
+        return res.status(400).json({
+          ok: false,
+          msg: ARMADA_EMAIL_REQUIRED_MSG,
         });
       }
       if (await userService.isEmailInUse(normalizedEmail)) {

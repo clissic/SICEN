@@ -46,7 +46,21 @@ description: >-
   definen qué campos se muestran.
   - PNN / admin / agency / seaman (por ahora): Grado + Unidad + Email.
   - **Náuta deportivo** (`skipper`): DNI/Pasaporte + Fecha de nacimiento + Teléfono + Email (sin Grado/Unidad). Home con **Menú principal** (Solicitar despacho / Informar arribo), **Áreas de Gestión** (Mi documentación → `/skipper/mi-documentacion` con vinculación verificada a `seafarers`, Mis barcos → `/skipper/mis-barcos` con búsqueda y solicitud de administración — skill `skipper-vessel-admin`) y **Ayudas al navegante** (Sistemas externos → `/herramientas`). Persiste `documentId`, `phone`, `FN`; `rank` fijo `"Nauta"`; `unit` vacío. Vinculación formal ficha: skill `skipper-seafarer-link`.
-- **Desde solicitud de cuenta:** el correo incluye CTA a
+- **Desde solicitud de cuenta:** mientras
+  `ACCOUNT_CREATION_SUSPENDED` esté en true
+  (`SICEN-front/src/constants/accountCreation.js` y el mismo archivo en el
+  back), el botón **Solicitar cuenta** abre un modal con
+  «La creación de cuentas está momentáneamente suspendida.» y
+  `POST /api/users/newAccount` responde 403 sin enviar el correo. Para
+  reabrir el wizard, poner esa constante en false en los dos lados.
+- **Alta de cuentas:** `POST /api/sessions/signup` exige sesión de
+  **admin** o **superAdmin** (`checkLogin` + `checkAdmin`, y el mismo
+  chequeo en el controller). `POST /api/users/create` y
+  `POST /api/users/createAndSendEmail` también. El email de la cuenta
+  nueva tiene que ser exactamente `@armada.mil.uy`
+  (`isArmadaMilUyEmail`). El formulario de `/usuarios/nuevo` lo valida
+  antes de enviar.
+- El correo de una solicitud (cuando no está suspendida) incluye CTA a
   `/usuarios/nuevo?prefill=<base64url>` (crear) y
   `/usuarios/rechazar-solicitud?token=<hmac>` (rechazar; 30 días).
   El rechazo exige admin y envía email al solicitante
