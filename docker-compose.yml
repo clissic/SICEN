@@ -41,6 +41,7 @@ services:
       - MONGO_USER=${MONGO_USER:-}
       - MONGO_PASSWORD=${MONGO_PASSWORD:-}
       - CORS_ORIGIN=${CORS_ORIGIN:?Definí CORS_ORIGIN en el archivo .env}
+      - TRUST_PROXY=${TRUST_PROXY:-false}
       - LOGGER_ENV=${LOGGER_ENV:-production}
       - LOG_TO_FILE=${LOG_TO_FILE:-false}
       # Sentry (backend). Vacío = no inicializa. DSN solo por env, nunca en imagen.
