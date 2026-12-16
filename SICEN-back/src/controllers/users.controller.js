@@ -7,6 +7,7 @@ import UserDTO from "./DTO/users.dto.js";
 import { isValidUserUnitAsync } from "../constants/userUnits.js";
 import {
   applyUserStatesModification,
+  canonicalUserStateName,
   mergeUserStatesFromDocument,
 } from "../constants/userStates.js";
 import { USER_ROLE_SET } from "../constants/userRoles.js";
@@ -955,7 +956,11 @@ class UsersController {
       const existingStates = existing.states || [];
       for (let i = 0; i < updatedUser.states.length; i++) {
         const newState = updatedUser.states[i];
-        const oldState = existingStates.find((s) => s.name === newState.name);
+        const oldState = existingStates.find(
+          (s) =>
+            canonicalUserStateName(s.name) ===
+            canonicalUserStateName(newState.name)
+        );
         if (
           oldState?.isActive === true &&
           newState.isActive === false

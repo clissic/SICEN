@@ -4,11 +4,8 @@ import Swal from "sweetalert2";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useDocumentSicenPopovers } from "../hooks/useDocumentSicenPopovers.js";
 import { AnniversaryModal } from "./AnniversaryModal.jsx";
-import { IframeModal } from "./IframeModal.jsx";
 import { NotificationsBell } from "./NotificationsBell.jsx";
 import { ThemeToggle, useBootstrapTheme } from "./ThemeToggle.jsx";
-
-const JPC_SITE_URL = "https://jpc-dev.uy";
 
 function LogoutPowerButton({ onLogout, showLabel = false }) {
   async function handleClick() {
@@ -103,7 +100,6 @@ function NavbarToolbar({ user, onLogout }) {
 export function Layout({ children }) {
   const { user, logout } = useAuth();
   const bsTheme = useBootstrapTheme();
-  const [jpcModalOpen, setJpcModalOpen] = useState(false);
   useDocumentSicenPopovers();
   const navbarEmblemSrc =
     bsTheme === "dark"
@@ -115,27 +111,6 @@ export function Layout({ children }) {
   return (
     <div className="min-vh-100 d-flex flex-column">
       <style>{`
-        footer .jpc-footer-link {
-          color: inherit;
-          text-decoration: none;
-          font-weight: inherit;
-        }
-        footer .jpc-footer-link:hover {
-          text-decoration: underline;
-        }
-        footer .jpc-footer-link-btn {
-          background: transparent;
-          border: 0;
-          padding: 0;
-          line-height: inherit;
-          cursor: pointer;
-          color: inherit;
-        }
-        footer .jpc-footer-link-btn:focus-visible {
-          outline: 2px solid var(--bs-primary);
-          outline-offset: 2px;
-          border-radius: 2px;
-        }
         footer .footer-pnn-logo {
           height: 2.5rem;
           width: auto;
@@ -225,37 +200,19 @@ export function Layout({ children }) {
               <div className="d-inline-flex align-items-center fw-semibold justify-content-center justify-content-md-end flex-wrap gap-1">
                 <span>
                   Desarrollado por{" "}
-                  <button
-                    type="button"
-                    className="jpc-footer-link jpc-footer-link-btn"
-                    onClick={() => setJpcModalOpen(true)}
-                    aria-label="Abrir sitio de JPC en una vista previa"
-                  >
-                    <img
-                      className="jpc-footer-logo flex-shrink-0"
-                      src="/img/LogoJPC.svg"
-                      alt=""
-                      aria-hidden="true"
-                      decoding="async"
-                    />
-                  </button>
+                  <img
+                    className="jpc-footer-logo flex-shrink-0"
+                    src="/img/LogoJPC.svg"
+                    alt="JPC"
+                    decoding="async"
+                  />
                 </span>
-                
               </div>
               <div className="text-muted">Montevideo - 25/09/2023</div>
             </div>
           </div>
         </div>
       </footer>
-
-      <IframeModal
-        open={jpcModalOpen}
-        onClose={() => setJpcModalOpen(false)}
-        url={JPC_SITE_URL}
-        titleText="JPC — jpc-dev.uy"
-        logoSrc="/img/LogoJPC.svg"
-        ariaLabel="Sitio de JPC en una vista previa"
-      />
     </div>
   );
 }

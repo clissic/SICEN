@@ -2,7 +2,12 @@ import { Link } from "react-router-dom";
 import { Layout } from "../components/Layout.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { isSkipperRole } from "../constants/userRoles.js";
-import { WINDY_TOOL_URL } from "../constants/externalTools.js";
+import {
+  AIS_TOOL_URL,
+  CATASTRO_TOOL_URL,
+  OPENSEA_TOOL_URL,
+  WINDY_TOOL_URL,
+} from "../constants/externalTools.js";
 
 const ICON_TILE = { fontSize: "0.95rem", marginTop: "0.15rem" };
 
@@ -26,7 +31,12 @@ export function ToolsMenuPage() {
         <h4 className={SECTION_TITLE_CLASS}>Aplicaciones de mapas</h4>
         <div className="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-5">
           <div className="col">
-            <Link className="text-decoration-none" to="/herramientas/ais">
+            <a
+              className="text-decoration-none d-block h-100"
+              href={AIS_TOOL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               <div className="card h-100 shadow-sm">
                 <img
                   src="/img/aisTool.jpg"
@@ -42,15 +52,20 @@ export function ToolsMenuPage() {
                       aria-hidden
                     />
                     <div className="min-w-0">
-                      <div className="fw-semibold">
-                        Sistema de Identificación Automática
+                      <div className="d-flex align-items-center gap-2 fw-semibold text-body">
+                        <span>Sistema de Identificación Automática</span>
+                        <i
+                          className="bi bi-box-arrow-up-right text-muted small"
+                          aria-hidden
+                          data-sicen-popover="Se abre en otra pestaña"
+                        />
                       </div>
                       <div className="text-muted small">Interfaz de MarineTraffic.</div>
                     </div>
                   </div>
                 </div>
               </div>
-            </Link>
+            </a>
           </div>
           <div className="col">
             <a
@@ -91,7 +106,12 @@ export function ToolsMenuPage() {
             </a>
           </div>
           <div className="col">
-            <Link className="text-decoration-none" to="/herramientas/catastro">
+            <a
+              className="text-decoration-none d-block h-100"
+              href={CATASTRO_TOOL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               <div className="card h-100 shadow-sm">
                 <img
                   src="/img/catastroTool.jpg"
@@ -107,16 +127,28 @@ export function ToolsMenuPage() {
                       aria-hidden
                     />
                     <div className="min-w-0">
-                      <div className="fw-semibold">Información Catastral</div>
+                      <div className="d-flex align-items-center gap-2 fw-semibold text-body">
+                        <span>Información Catastral</span>
+                        <i
+                          className="bi bi-box-arrow-up-right text-muted small"
+                          aria-hidden
+                          data-sicen-popover="Se abre en otra pestaña"
+                        />
+                      </div>
                       <div className="text-muted small">Interfaz de GeoCatastro.</div>
                     </div>
                   </div>
                 </div>
               </div>
-            </Link>
+            </a>
           </div>
           <div className="col">
-            <Link className="text-decoration-none" to="/herramientas/opensea">
+            <a
+              className="text-decoration-none d-block h-100"
+              href={OPENSEA_TOOL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               <div className="card h-100 shadow-sm">
                 <img
                   src="/img/openSeaMap.jpg"
@@ -132,13 +164,20 @@ export function ToolsMenuPage() {
                       aria-hidden
                     />
                     <div className="min-w-0">
-                      <div className="fw-semibold">Carta Náutica</div>
+                      <div className="d-flex align-items-center gap-2 fw-semibold text-body">
+                        <span>Carta Náutica</span>
+                        <i
+                          className="bi bi-box-arrow-up-right text-muted small"
+                          aria-hidden
+                          data-sicen-popover="Se abre en otra pestaña"
+                        />
+                      </div>
                       <div className="text-muted small">Interfaz de OpenSeaMap.</div>
                     </div>
                   </div>
                 </div>
               </div>
-            </Link>
+            </a>
           </div>
         </div>
 

@@ -128,6 +128,6 @@ trigger: touchUi ? "click" : "hover"
 - Acciones DESPACHOS / ARRIBOS / DEMORADOS
 - Tarjetas de multas (`CarFineCard`, `ShipFineCard`, `PersonalFineCard`)
 - `NotificationsBell` (desktop) y logout en `Layout`
-- `ProcedimientosFilesList`, `IframeModal` (enlace «abrir en pestaña nueva»)
+- `ProcedimientosFilesList`, tarjetas de Sistemas externos (ícono «se abre en otra pestaña»)
 - Sigla de unidad en `SumarUnidadPage` / `ModificarUnidadPage`
 - Encabezado `1F` / `1T` de la grilla de patrullas (`data-sicen-popover-html="true"`: clave chica y valor en negrita debajo)

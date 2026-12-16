@@ -5,7 +5,10 @@
  * certificado PDF/imagen opcional.
  */
 import { useMemo, useState } from "react";
-import { USER_STATE_OPTIONS } from "../constants/userStates.js";
+import {
+  USER_STATE_OPTIONS,
+  canonicalUserStateName,
+} from "../constants/userStates.js";
 
 const MAX_CERT_BYTES = 2 * 1024 * 1024;
 const ACCEPT =
@@ -37,11 +40,12 @@ function readFileAsDataUrl(file) {
 
 /** @returns {"Alta"|"Baja"|""} */
 export function specializationActionForUser(name, userStates) {
-  const n = String(name || "").trim();
+  const n = canonicalUserStateName(name);
   if (!n) return "";
   const active = Array.isArray(userStates)
     ? userStates.some(
-        (s) => String(s?.name ?? "").trim() === n && s?.isActive === true
+        (s) =>
+          canonicalUserStateName(s?.name) === n && s?.isActive === true
       )
     : false;
   return active ? "Baja" : "Alta";
@@ -60,7 +64,7 @@ export function SpecializationRequestFields({
     if (Array.isArray(userStates)) {
       for (const s of userStates) {
         if (s?.isActive === true) {
-          const n = String(s?.name ?? "").trim();
+          const n = canonicalUserStateName(s?.name);
           if (n) set.add(n);
         }
       }

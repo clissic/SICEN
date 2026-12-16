@@ -32,7 +32,7 @@ export const USER_STATE_OPTIONS = [
   },
   {
     code: "ODEBU",
-    name: "Oficial de Desgacificación de Buques",
+    name: "Oficial de Desgasificación de Buques",
     icon: "bi-fire",
   },
   {
@@ -46,11 +46,20 @@ export const USER_STATE_OPTIONS = [
  * @param {unknown} stored
  * @returns {{ name: string, isActive: boolean, code: string }[]}
  */
+const LEGACY_USER_STATE_NAMES = {
+  "Oficial de Desgacificación de Buques": "Oficial de Desgasificación de Buques",
+};
+
+export function canonicalUserStateName(name) {
+  const trimmed = String(name ?? "").trim();
+  return LEGACY_USER_STATE_NAMES[trimmed] ?? trimmed;
+}
+
 export function mergeUserStatesForForm(stored) {
   const byName = new Map();
   if (Array.isArray(stored)) {
     for (const item of stored) {
-      const name = String(item?.name ?? "").trim();
+      const name = canonicalUserStateName(item?.name);
       if (name) byName.set(name, !!item?.isActive);
     }
   }

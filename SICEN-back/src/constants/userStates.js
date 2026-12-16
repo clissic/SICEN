@@ -6,7 +6,7 @@ export const DEFAULT_USER_STATE_NAMES = [
   "Oficial Investigador de Accidentes Marítimos",
   "Auditor Interno del Código PBIP",
   "Auditor Interno del Código IGS",
-  "Oficial de Desgacificación de Buques",
+  "Oficial de Desgasificación de Buques",
   "Oficial Juez Sumariante",
 ];
 
@@ -54,11 +54,20 @@ function toDateOrNull(value) {
  * @param {unknown} stored
  * @returns {Map<string, { isActive: boolean, lastModify: Date|null, modifyBy: string }>}
  */
+const LEGACY_USER_STATE_NAMES = {
+  "Oficial de Desgacificación de Buques": "Oficial de Desgasificación de Buques",
+};
+
+export function canonicalUserStateName(name) {
+  const trimmed = String(name ?? "").trim();
+  return LEGACY_USER_STATE_NAMES[trimmed] ?? trimmed;
+}
+
 function indexStatesByName(stored) {
   const byName = new Map();
   if (Array.isArray(stored)) {
     for (const item of stored) {
-      const name = String(item?.name ?? "").trim();
+      const name = canonicalUserStateName(item?.name);
       if (!name) continue;
       byName.set(name, {
         isActive: !!item?.isActive,

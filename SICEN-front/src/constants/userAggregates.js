@@ -2,7 +2,7 @@
  * Conteos derivados del listado de usuarios (GET /api/users).
  */
 
-import { USER_STATE_OPTIONS } from "./userStates.js";
+import { USER_STATE_OPTIONS, canonicalUserStateName } from "./userStates.js";
 import { USER_ROLES } from "./userRoles.js";
 
 /**
@@ -69,7 +69,7 @@ export function summarizeUsersBySpecialization(users) {
       const byName = new Map();
       if (Array.isArray(u?.states)) {
         for (const item of u.states) {
-          const name = String(item?.name ?? "").trim();
+          const name = canonicalUserStateName(item?.name);
           if (name) byName.set(name, !!item.isActive);
         }
       }

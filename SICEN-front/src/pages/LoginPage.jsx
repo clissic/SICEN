@@ -3,15 +3,12 @@ import { Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { enrollMfa, verifyMfa } from "../api/client.js";
 import { ErrorAlert } from "../components/ErrorAlert.jsx";
-import { IframeModal } from "../components/IframeModal.jsx";
 import { NewAccountRequestModal } from "../components/NewAccountRequestModal.jsx";
 import { ForgotPasswordModal } from "../components/ForgotPasswordModal.jsx";
 import { MfaCodeForm } from "../components/mfa/MfaCodeForm.jsx";
 import { MfaEnrollPanel } from "../components/mfa/MfaEnrollPanel.jsx";
 import { ThemeToggle, useBootstrapTheme } from "../components/ThemeToggle.jsx";
 import { loginStepFromResponse } from "../utils/mfa.js";
-
-const JPC_SITE_URL = "https://jpc-dev.uy";
 
 export function LoginPage() {
   const { user, loading, login, completeMfaLogin } = useAuth();
@@ -23,7 +20,6 @@ export function LoginPage() {
   const [mfaToken, setMfaToken] = useState("");
   const [enroll, setEnroll] = useState(null);
   const [mfaBusy, setMfaBusy] = useState(false);
-  const [jpcModalOpen, setJpcModalOpen] = useState(false);
   const [newAccountOpen, setNewAccountOpen] = useState(false);
   const [forgotPasswordOpen, setForgotPasswordOpen] = useState(false);
   const loc = useLocation();
@@ -268,19 +264,13 @@ export function LoginPage() {
             <div className="login-panel__meta-row">
               <span>
                 Desarrollado por
-                <button
-                  type="button"
-                  className="login-panel__meta-jpc"
-                  onClick={() => setJpcModalOpen(true)}
-                  aria-label="Abrir sitio de JPC en una vista previa"
-                >
+                <span className="login-panel__meta-jpc">
                   <img
                     src="/img/LogoJPC.svg"
-                    alt=""
-                    aria-hidden="true"
+                    alt="JPC"
                     decoding="async"
                   />
-                </button>
+                </span>
               </span>
               <span aria-hidden="true">·</span>
               <span>Montevideo - 25/09/2023</span>
@@ -288,15 +278,6 @@ export function LoginPage() {
           </footer>
         </div>
       </section>
-
-      <IframeModal
-        open={jpcModalOpen}
-        onClose={() => setJpcModalOpen(false)}
-        url={JPC_SITE_URL}
-        titleText="JPC — jpc-dev.uy"
-        logoSrc="/img/LogoJPC.svg"
-        ariaLabel="Sitio de JPC en una vista previa"
-      />
 
       <NewAccountRequestModal
         open={newAccountOpen}
