@@ -25,6 +25,11 @@ vi.mock("../services/storedFiles.service.js", () => ({
   legacyObjectKey: (purpose, leaf) => `${purpose}/${leaf}`,
 }));
 
+vi.mock("../services/unitFiles.service.js", () => ({
+  findUnitProcedimientoByLeaf: vi.fn(async () => null),
+  userMayAccessUnitProcedimiento: vi.fn(() => false),
+}));
+
 vi.mock("../services/storage/storage.service.js", () => ({
   isS3Driver: vi.fn(() => false),
   getStorageDriver: vi.fn(() => ({
@@ -81,7 +86,23 @@ vi.mock("../utils/inspectionPDFFiles.js", async () => {
   };
 });
 
+vi.mock("../utils/unitProcedimientoFiles.js", async () => {
+  const p = await import("path");
+  const { fileURLToPath } = await import("url");
+  const dirname = p.dirname(fileURLToPath(import.meta.url));
+  return {
+    UNIT_PROCEDIMIENTOS_DIR: p.join(
+      dirname,
+      "../../test-uploads/unitProcedimientos"
+    ),
+  };
+});
+
 import { getFile } from "./files.controller.js";
+import {
+  findUnitProcedimientoByLeaf,
+  userMayAccessUnitProcedimiento,
+} from "../services/unitFiles.service.js";
 
 const TEST_BASE_DIR = path.join(__dirname, "../../test-uploads");
 const TEST_AVATARS_DIR = path.join(TEST_BASE_DIR, "avatars");
@@ -273,6 +294,41 @@ describe("files.controller", () => {
         ok: false,
         msg: "Nombre de archivo no válido.",
       });
+    });
+  });
+
+  describe("getFile - unitProcedimientos", () => {
+    it("403 si la unidad no coincide", async () => {
+      findUnitProcedimientoByLeaf.mockResolvedValue({
+        leaf: "a.pdf",
+        unitCode: "PREMO",
+      });
+      userMayAccessUnitProcedimiento.mockReturnValue(false);
+      req.params = { type: "unitProcedimientos", filename: "a.pdf" };
+      req.user = { _id: "u1", role: "user", unit: "OTRAU" };
+
+      await getFile(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(403);
+    });
+
+    it("200 si la unidad coincide y el archivo existe", async () => {
+      const procsDir = path.join(TEST_BASE_DIR, "unitProcedimientos");
+      await fs.mkdir(procsDir, { recursive: true });
+      await fs.writeFile(path.join(procsDir, "a.pdf"), "%PDF-1.4");
+      findUnitProcedimientoByLeaf.mockResolvedValue({
+        leaf: "a.pdf",
+        unitCode: "PREMO",
+        objectKey: "unitProcedimientos/a.pdf",
+      });
+      userMayAccessUnitProcedimiento.mockReturnValue(true);
+      req.params = { type: "unitProcedimientos", filename: "a.pdf" };
+      req.user = { _id: "u1", role: "user", unit: "PREMO" };
+
+      await getFile(req, res);
+
+      expect(res.type).toHaveBeenCalledWith("application/pdf");
+      expect(res.sendFile).toHaveBeenCalled();
     });
   });
 });

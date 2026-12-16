@@ -3,6 +3,7 @@ import * as api from "../api/client.js";
 import { ErrorAlert } from "./ErrorAlert.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useUnitFromApi } from "../hooks/useUnitFromApi.js";
+import { AuthenticatedDownloadLink } from "../hooks/useAuthenticatedFile.jsx";
 import { confirmDelete, escapeHtml } from "../utils/confirmDelete.js";
 
 const PAGE_SIZE = 15;
@@ -298,12 +299,7 @@ export function ProcedimientosFilesList({
           {canManageProcedimientos ? (
             <>
               {" "}
-              Puede subir el primero con «Subir archivo». Los archivos se guardan
-              en{" "}
-              <code className="small">
-                public/files/units/{userUnit}/{filesDivision}/Procedimientos
-              </code>
-              .
+              Puede subir el primero con «Subir archivo».
             </>
           ) : (
             <>
@@ -353,16 +349,14 @@ export function ProcedimientosFilesList({
                     </div>
                   </div>
                   <div className="d-flex flex-shrink-0 gap-1 align-items-center">
-                    <a
+                    <AuthenticatedDownloadLink
                       className="btn btn-sm btn-outline-secondary"
                       href={f.url}
                       download={f.name}
-                      target="_blank"
-                      rel="noopener noreferrer"
                     >
                       <i className="bi bi-download me-1" aria-hidden />
                       Descargar
-                    </a>
+                    </AuthenticatedDownloadLink>
                     {canManageProcedimientos ? (
                       <button
                         type="button"

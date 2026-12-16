@@ -27,7 +27,9 @@ export function toAuthenticatedFileUrl(url) {
   }
   
   // Convertir URLs antiguas
-  const uploadsMatch = url.match(/^\/uploads\/(avatars|carFineProves|shipFineProves|personalFineProves|inspectionsERP)\/(.+)$/);
+  const uploadsMatch = url.match(
+    /^\/uploads\/(avatars|carFineProves|shipFineProves|personalFineProves|inspectionsERP|unitProcedimientos)\/(.+)$/
+  );
   if (uploadsMatch) {
     const [, type, filename] = uploadsMatch;
     return `/api/files/${type}/${filename}`;

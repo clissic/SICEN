@@ -25,3 +25,4 @@ coverage/
 SICEN-back/storage/*
 !SICEN-back/storage/.gitkeep
 SICEN-back/test-uploads/
+SICEN-back/test-uploads-files-router/
