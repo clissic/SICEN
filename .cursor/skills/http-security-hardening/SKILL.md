@@ -24,6 +24,7 @@ Centinela (tiles Leaflet).
 | Rechazo Brotli | `SICEN-back/src/middlewares/rejectBrotli.js` |
 | Pin de Node | `.nvmrc` (`24.22.1`) + `engines.node` en los 3 `package.json` |
 | Rate limit login/recovery | `SICEN-back/src/middlewares/rateLimiting.js` |
+| Trust proxy | `TRUST_PROXY` en `env.config.js` → `app.set("trust proxy", …)` en `app.js` (default `false`) |
 | Error handler | `SICEN-back/src/middlewares/errorHandler.js` |
 | CORS + montaje | `SICEN-back/src/app.js` |
 | URI Mongo | `SICEN-back/src/utils/db-connection.js` (`MONGO_URI` + `MONGO_USER` / `MONGO_PASSWORD`) |
@@ -40,6 +41,10 @@ Centinela (tiles Leaflet).
    `MONGO_URI`, el proceso termina. No hardcodear cluster ni secretos.
 2. **`CORS_ORIGIN`**: obligatorio en producción (lista separada por coma).
    En desarrollo, fallback a localhost + warning.
+2b. **`TRUST_PROXY`**: default `false`. Detrás de Funnel/nginx/Cloudflare
+   usá `1` para que `req.ip` y el rate limit de login vean la IP real.
+   No activar `true` abierto a internet sin hops controlados (spoofing de
+   `X-Forwarded-For`).
 3. **No `express-mongo-sanitize`**: reasigna `req.query` y Express 5 lo
    expone como getter. Usar `mongoSanitizeMiddleware` (mutación in-place
    de body/params/query; `defineProperty` para fijar query sanitizado).

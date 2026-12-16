@@ -1,7 +1,10 @@
 import { UserMongoose } from "../DAO/models/mongoose/users.mongoose.js";
 import { userService } from "../services/users.service.js";
 import { createHash } from "../utils/Bcrypt.js";
-import { signAccessToken } from "../utils/jwt.util.js";
+import {
+  issueAccessSession,
+  revokeAllSessionsForUser,
+} from "../services/authSessions.service.js";
 import { logger } from "../utils/logger.js";
 import UserDTO from "./DTO/users.dto.js";
 import { isValidUserUnitAsync } from "../constants/userUnits.js";
@@ -378,6 +381,7 @@ class UsersController {
           newPassword: createHash(newPassword),
         });
         if (userUpdated.acknowledged == true) {
+          await revokeAllSessionsForUser(user._id);
           const updatedDoc = await UserMongoose.findOneAndUpdate(
             { _id: user._id },
             { $inc: { tokenVersion: 1 } },
@@ -387,14 +391,14 @@ class UsersController {
             email +
               " actualizó su contraseña con éxito (tokenVersion incrementada)"
           );
-          const token = signAccessToken(
-            updatedDoc._id,
-            updatedDoc.tokenVersion
-          );
+          const issued = await issueAccessSession(updatedDoc, {
+            userAgent: req.headers?.["user-agent"] || "",
+            ip: req.ip || "",
+          });
           return res.status(200).json({
             ok: true,
             msg: "Contraseña actualizada con éxito.",
-            token,
+            token: issued.token,
           });
         }
         logger.error(email + " NO logró actualizar su contraseña con éxito");
@@ -1004,6 +1008,7 @@ class UsersController {
       const result = await userService.updateOne(updatedUser);
       if (result.matchedCount > 0) {
         if (shouldRevokeTokens) {
+          await revokeAllSessionsForUser(id);
           await UserMongoose.updateOne(
             { _id: id },
             { $inc: { tokenVersion: 1 } }
@@ -1090,6 +1095,7 @@ class UsersController {
       const userFound = await userService.findById(id);
       if (userFound) {
         deleteStoredAvatarFile(userFound.avatar);
+        await revokeAllSessionsForUser(id);
         const userDeleted = await userService.deleteOne({ _id: id });
         if (userDeleted.deletedCount > 0) {
           logger.info(

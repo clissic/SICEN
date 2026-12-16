@@ -8,6 +8,20 @@ vi.mock("../utils/mfaQr.util.js", () => ({
   otpauthToDataUrl: vi.fn(async (url) => `data:image/png;base64,QR:${url.length}`),
 }));
 
+vi.mock("./authSessions.service.js", async () => {
+  const { signAccessToken } = await import("../utils/jwt.util.js");
+  return {
+    issueAccessSession: vi.fn(async (user) => {
+      const jti = "mfa-test-jti";
+      return {
+        token: signAccessToken(user._id, user.tokenVersion, jti),
+        jti,
+        expiresAt: new Date(Date.now() + 3600000),
+      };
+    }),
+  };
+});
+
 import {
   buildMfaChallengeResponse,
   confirmEnrollment,
@@ -179,13 +193,14 @@ describe("enrolamiento y verificación MFA", () => {
     expect(user.mfa.secretEncrypted).toBe("");
   });
 
-  it("el JWT de MFA incluye tokenVersion (tv) igual que el login normal", async () => {
+  it("el JWT de MFA incluye tokenVersion (tv) y jti igual que el login normal", async () => {
     user.tokenVersion = 7;
     const enrolled = await startEnrollment(user);
     const issued = await verifyMfaChallenge(user, generateTotp(enrolled.secret));
     const payload = verifyAccessToken(issued.token);
     expect(payload.sub).toBe(String(user._id));
     expect(payload.tv).toBe(7);
+    expect(payload.jti).toBeTruthy();
     expect(payload.purpose).toBeUndefined();
   });
 

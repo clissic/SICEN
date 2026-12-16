@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import dotenv from 'dotenv';
+import { parseTrustProxy } from '../utils/trustProxy.util.js';
 
 const program = new Command();
 program.option('--mode <mode>', 'Work mode', 'DEVELOPMENT');
@@ -87,6 +88,7 @@ export default {
   port: process.env.PORT,
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "8h",
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   mongoUri: process.env.MONGO_URI || "",
   /** Usuario Mongo (opcional). Si MONGO_URI no trae userinfo, db-connection lo inyecta. */
   mongoUser: process.env.MONGO_USER || "",
