@@ -17,6 +17,7 @@ vi.mock("../DAO/models/users.model.js", () => ({
   usersModel: {
     findByEmail: vi.fn(),
     updatePassword: vi.fn(),
+    incrementTokenVersion: vi.fn(),
   },
 }));
 
@@ -25,6 +26,10 @@ vi.mock("../DAO/models/tokens.model.js", () => ({
     create: vi.fn(),
     findOne: vi.fn(),
   },
+}));
+
+vi.mock("./authSessions.service.js", () => ({
+  revokeAllSessionsForUser: vi.fn(),
 }));
 
 vi.mock("../utils/random-code.js", () => ({
@@ -109,12 +114,20 @@ describe("recoverTokensService", () => {
       expect(sendMailCall.html).toContain("email=test%40example.com");
     });
 
-    it("no envía email si el usuario no existe", async () => {
+    it("no envía email ni crea token si el usuario no existe", async () => {
+      vi.useFakeTimers();
       usersModel.findByEmail.mockResolvedValue(null);
 
-      await recoverTokensService.sendRecoveryToken("nonexistent@example.com");
+      const pending = recoverTokensService.sendRecoveryToken(
+        "nonexistent@example.com"
+      );
+      await vi.advanceTimersByTimeAsync(400);
+      const result = await pending;
 
+      expect(result).toEqual({ sent: false });
       expect(transport.sendMail).not.toHaveBeenCalled();
+      expect(recoverTokensModel.create).not.toHaveBeenCalled();
+      vi.useRealTimers();
     });
 
     it("crea el token con expiración de 1 hora", async () => {

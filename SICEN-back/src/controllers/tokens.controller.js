@@ -1,6 +1,9 @@
 import { recoverTokensService } from "../services/tokens.service.js";
 import { logger } from "../utils/logger.js";
 
+const RECOVERY_REQUEST_MSG =
+  "Si el email está registrado, enviamos un enlace para restablecer la contraseña. Revise su bandeja de entrada y el correo no deseado.";
+
 class TokensController {
   async recoverPass(req, res) {
     const { email, newPassword, confirmPassword } = req.body;
@@ -52,18 +55,15 @@ class TokensController {
     const { email } = req.body;
     try {
       await recoverTokensService.sendRecoveryToken(email);
-      return res.status(200).json({
-        ok: true,
-        msg: `Token enviado correctamente a ${email}`,
-      });
     } catch (error) {
       logger.error("Error sending email in tokens.controller: " + error);
-      return res.status(404).json({
-        ok: false,
-        msg: "Error enviando el email.",
-      });
     }
+    return res.status(200).json({
+      ok: true,
+      msg: RECOVERY_REQUEST_MSG,
+    });
   }
 }
 
 export const tokensController = new TokensController();
+export { RECOVERY_REQUEST_MSG };

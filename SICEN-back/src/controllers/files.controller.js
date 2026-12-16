@@ -6,12 +6,17 @@ import { CAR_FINE_PROVES_DIR } from "../utils/carFineProveFiles.js";
 import { SHIP_FINE_PROVES_DIR } from "../utils/shipFineProveFiles.js";
 import { PERSONAL_FINE_PROVES_DIR } from "../utils/personalFineProveFiles.js";
 import { INSPECTION_PDFS_DIR } from "../utils/inspectionPDFFiles.js";
+import { UNIT_PROCEDIMIENTOS_DIR } from "../utils/unitProcedimientoFiles.js";
 import { recordCustodyFromReq } from "../utils/custodyAudit.js";
 import { logger } from "../utils/logger.js";
 import {
   findStoredFileByPurposeLeaf,
   legacyObjectKey,
 } from "../services/storedFiles.service.js";
+import {
+  findUnitProcedimientoByLeaf,
+  userMayAccessUnitProcedimiento,
+} from "../services/unitFiles.service.js";
 import {
   getSignedDownloadUrlForKey,
   getStorageDriver,
@@ -23,6 +28,11 @@ const EVIDENCE_FILE_TYPES = new Set([
   "shipFineProves",
   "personalFineProves",
   "inspectionsERP",
+]);
+
+const SIGNED_DOWNLOAD_TYPES = new Set([
+  ...EVIDENCE_FILE_TYPES,
+  "unitProcedimientos",
 ]);
 
 const __filename = fileURLToPath(import.meta.url);
@@ -68,6 +78,17 @@ const FILE_TYPES = {
       ".pdf": "application/pdf",
     },
   },
+  unitProcedimientos: {
+    baseDir: UNIT_PROCEDIMIENTOS_DIR,
+    allowedRoles: null,
+    requiresUnitMatch: true,
+    contentTypes: {
+      ".pdf": "application/pdf",
+      ".doc": "application/msword",
+      ".docx":
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    },
+  },
 };
 
 function isValidFilename(filename) {
@@ -111,6 +132,26 @@ export async function getFile(req, res) {
       }
     }
 
+    let unitProcedimientoMeta = null;
+    if (fileConfig.requiresUnitMatch) {
+      unitProcedimientoMeta = await findUnitProcedimientoByLeaf(filename);
+      if (!unitProcedimientoMeta) {
+        return res.status(404).json({
+          ok: false,
+          msg: "Archivo no encontrado.",
+        });
+      }
+      if (!userMayAccessUnitProcedimiento(user, unitProcedimientoMeta)) {
+        logger.info(
+          `File unit denied: ${type}/${filename} by user ${user._id} (unit: ${user.unit})`
+        );
+        return res.status(403).json({
+          ok: false,
+          msg: "No tiene permisos para acceder a este archivo.",
+        });
+      }
+    }
+
     const wantsDownload =
       String(req.query?.download || "").trim() === "1" ||
       String(req.query?.disposition || "")
@@ -120,8 +161,10 @@ export async function getFile(req, res) {
     const ext = path.extname(filename).toLowerCase();
     const contentType = fileConfig.contentTypes[ext] || "application/octet-stream";
 
-    if (isS3Driver() && EVIDENCE_FILE_TYPES.has(type)) {
-      const stored = await findStoredFileByPurposeLeaf(type, filename);
+    if (isS3Driver() && SIGNED_DOWNLOAD_TYPES.has(type)) {
+      const stored =
+        unitProcedimientoMeta ||
+        (await findStoredFileByPurposeLeaf(type, filename));
       const objectKey =
         stored?.objectKey || legacyObjectKey(type, filename);
       const driver = getStorageDriver();

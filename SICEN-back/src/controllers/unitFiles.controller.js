@@ -2,13 +2,12 @@ import {
   deleteProcedimientoFile,
   listProcedimientosDivIFiles,
   listProcedimientosDivIIFiles,
-  procedimientoPublicUrl,
 } from "../services/unitFiles.service.js";
 
-function handleList(req, res, listFn) {
+async function handleList(req, res, listFn) {
   try {
     const unit = req.unitCode;
-    const { error, files } = listFn(unit);
+    const { error, files } = await listFn(unit);
     if (error === "invalid_unit" || error === "invalid_division") {
       return res.status(400).json({ ok: false, msg: "Solicitud no válida." });
     }
@@ -28,22 +27,23 @@ function handleList(req, res, listFn) {
   }
 }
 
-function handleUpload(req, res, divisionDir) {
+function handleUpload(req, res) {
   try {
     const unit = req.unitCode;
-    if (!req.file) {
+    if (!req.file && !req.committedProcedimiento) {
       return res.status(400).json({
         ok: false,
         msg: "No se recibió ningún archivo.",
       });
     }
-    const url = procedimientoPublicUrl(unit, divisionDir, req.file.filename);
+    const committed = req.committedProcedimiento;
     return res.status(201).json({
       ok: true,
       unit,
       file: {
-        name: req.file.filename,
-        url,
+        name: committed?.name || req.file?.filename,
+        url: committed?.url,
+        relativePath: committed?.relativePath,
       },
     });
   } catch (e) {
@@ -54,7 +54,7 @@ function handleUpload(req, res, divisionDir) {
   }
 }
 
-function handleDelete(req, res, divisionDir) {
+async function handleDelete(req, res, divisionDir) {
   try {
     const unit = req.unitCode;
 
@@ -62,7 +62,11 @@ function handleDelete(req, res, divisionDir) {
       typeof req.query.relativePath === "string"
         ? req.query.relativePath
         : "";
-    const { error } = deleteProcedimientoFile(unit, divisionDir, relativePath);
+    const { error } = await deleteProcedimientoFile(
+      unit,
+      divisionDir,
+      relativePath
+    );
 
     if (error === "invalid_unit" || error === "invalid_division") {
       return res.status(400).json({ ok: false, msg: "Solicitud no válida." });
@@ -106,10 +110,10 @@ export const unitFilesController = {
     return handleList(req, res, listProcedimientosDivIIFiles);
   },
   uploadProcedimientosDivI(req, res) {
-    return handleUpload(req, res, "DIV-I");
+    return handleUpload(req, res);
   },
   uploadProcedimientosDivII(req, res) {
-    return handleUpload(req, res, "DIV-II");
+    return handleUpload(req, res);
   },
   deleteProcedimientosDivI(req, res) {
     return handleDelete(req, res, "DIV-I");

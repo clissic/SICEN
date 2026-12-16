@@ -420,7 +420,7 @@ export const unitsController = {
           renameShieldFiles(sigla, newSigla);
         }
         if (acronymChanged) {
-          renameUnitsFilesFolder(sigla, newSigla);
+          await renameUnitsFilesFolder(sigla, newSigla);
         }
       } catch (diskErr) {
         return res.status(500).json({

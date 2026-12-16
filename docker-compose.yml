@@ -22,8 +22,9 @@ services:
       - /tmp:rw,noexec,nosuid,size=64m
     volumes:
       # Uploads autenticados (/api/files): avatars, pruebas de multas,
-      # PDFs de inspecciones, identidad skipper, pruebas de admin de buque.
-      # Rootfs read-only; este bind es el único path persistente escribible.
+      # PDFs de inspecciones, procedimientos de unidad, identidad skipper,
+      # pruebas de admin de buque. Rootfs read-only; este bind es el único
+      # path persistente escribible.
       - ./SICEN-back/storage:/app/storage:rw
 
     ports:

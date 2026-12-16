@@ -12,6 +12,9 @@ describe("toAuthenticatedFileUrl", () => {
     expect(
       toAuthenticatedFileUrl("/uploads/inspectionsERP/abc.pdf")
     ).toBe("/api/files/inspectionsERP/abc.pdf");
+    expect(
+      toAuthenticatedFileUrl("/uploads/unitProcedimientos/doc.pdf")
+    ).toBe("/api/files/unitProcedimientos/doc.pdf");
   });
 
   it("deja intactas las URLs ya autenticadas y las públicas", () => {

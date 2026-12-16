@@ -16,7 +16,8 @@
     "backfill:evidence": "node ./scripts/backfillEvidence.js",
     "verify:custody": "node ./scripts/verifyCustodyChain.js",
     "verify:evidence-package": "node ./scripts/verifyEvidencePackage.js",
-    "migrate:storage-s3": "node ./scripts/migrateLocalToS3.js"
+    "migrate:storage-s3": "node ./scripts/migrateLocalToS3.js",
+    "migrate:unit-files": "node ./scripts/migrateUnitFilesToStorage.js"
   },
   "repository": {
     "type": "git",

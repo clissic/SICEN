@@ -22,6 +22,7 @@ import { ensurePersonalFineProvesDirSync } from "./utils/personalFineProveFiles.
 import { ensureInspectionPdfsDirSync } from "./utils/inspectionPDFFiles.js";
 import { ensureSeafarerLinkIdentityDirSync } from "./utils/seafarerLinkIdentityFiles.js";
 import { ensureVesselAdminProofDirSync } from "./utils/vesselAdminProofFiles.js";
+import { ensureUnitProcedimientosDirSync } from "./utils/unitProcedimientoFiles.js";
 import { usersRouter } from "./routes/users.router.js";
 import { sessionsRouter } from "./routes/sessions.router.js";
 import { carFinesRouter } from "./routes/carFines.router.js";
@@ -154,6 +155,7 @@ ensurePersonalFineProvesDirSync();
 ensureInspectionPdfsDirSync();
 ensureSeafarerLinkIdentityDirSync();
 ensureVesselAdminProofDirSync();
+ensureUnitProcedimientosDirSync();
 
 app.use("/api/users", usersRouter);
 app.use("/api/sessions", sessionsRouter);
@@ -224,6 +226,20 @@ if (isSarSimEnabled()) {
   logger.info("SAR sim: deshabilitado (SAR_SIM_ENABLED)");
 }
 
+
+app.use((req, res, next) => {
+  const pathname = String(req.path || "");
+  if (
+    pathname === "/files/units" ||
+    pathname.startsWith("/files/units/")
+  ) {
+    return res
+      .status(404)
+      .type("text/plain")
+      .send("Not found");
+  }
+  return next();
+});
 
 if (hasSpaBuild) {
   app.use(express.static(CLIENT_DIST));

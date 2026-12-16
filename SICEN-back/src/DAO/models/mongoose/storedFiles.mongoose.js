@@ -13,6 +13,9 @@ const storedFileSchema = new Schema(
     sha256: { type: String, required: true, match: EVIDENCE_SHA256_PATTERN },
     ownerUserId: { type: String, default: "", trim: true, index: true },
     ownerEmail: { type: String, default: "", trim: true },
+    unitCode: { type: String, default: "", trim: true, index: true },
+    division: { type: String, default: "", trim: true, index: true },
+    relativePath: { type: String, default: "", trim: true },
     storageDriver: {
       type: String,
       enum: ["local", "s3"],
@@ -29,5 +32,6 @@ const storedFileSchema = new Schema(
 
 storedFileSchema.index({ ownerUserId: 1, createdAt: 1 });
 storedFileSchema.index({ purpose: 1, leaf: 1 });
+storedFileSchema.index({ purpose: 1, unitCode: 1, division: 1, voidedAt: 1 });
 
 export const StoredFilesMongoose = model("storedFiles", storedFileSchema);

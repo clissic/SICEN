@@ -54,20 +54,19 @@ export function ForgotPasswordModal({ open, onClose }) {
     setSubmitting(true);
     setResult(null);
     try {
-      await forgotPassword(email);
+      const data = await forgotPassword(email);
       setResult({
         kind: "success",
         message:
-          "Enviamos un enlace a su correo para restablecer la contraseña. Si no lo ve en la bandeja de entrada, intente revisando el correo no deseado.",
+          data?.msg ||
+          "Si el email está registrado, enviamos un enlace para restablecer la contraseña. Revise su bandeja de entrada y el correo no deseado.",
       });
       setStep(2);
     } catch (ex) {
       setResult({
-        kind: "error",
+        kind: "success",
         message:
-          ex.message ||
-          ex.data?.msg ||
-          "No pudimos enviar el enlace. Revise el email e intente de nuevo.",
+          "Si el email está registrado, enviamos un enlace para restablecer la contraseña. Revise su bandeja de entrada y el correo no deseado.",
       });
       setStep(2);
     } finally {
