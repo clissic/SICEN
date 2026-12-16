@@ -1,16 +1,45 @@
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Layout } from "../components/Layout.jsx";
+import { downloadPresentacion } from "./presentacionDocx.js";
 import "../styles/presentacion.css";
 
 /**
  * Documento institucional para presentar SICEN. Lenguaje operativo, no técnico.
  */
 export function PresentacionPage() {
+  const articleRef = useRef(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+
+  async function exportDocument() {
+    setExporting(true);
+    setExportError("");
+    try {
+      await downloadPresentacion(articleRef.current);
+    } catch {
+      setExportError("No se pudo exportar la presentación.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <Layout>
       <div className="container py-4">
-        <article className="presentacion">
+        <article className="presentacion" ref={articleRef}>
           <div className="d-flex justify-content-end gap-2 presentacion__actions mb-3">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm presentacion__export"
+              disabled={exporting}
+              onClick={exportDocument}
+            >
+              <span className="material-symbols-outlined" aria-hidden>
+                download
+              </span>
+              {exporting ? "Exportando…" : "Exportar"}
+            </button>
             <Link className="btn btn-outline-secondary btn-sm" to="/home">
               Menú principal
             </Link>
@@ -18,6 +47,7 @@ export function PresentacionPage() {
               Abrir El Centinela
             </Link>
           </div>
+          {exportError ? <p className="text-danger small text-end">{exportError}</p> : null}
 
           <p className="presentacion__kicker">Prefectura Nacional Naval</p>
           <h1>SICEN — Sistema Centinela</h1>

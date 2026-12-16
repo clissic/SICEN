@@ -6,6 +6,12 @@
   color: var(--pres-ink);
 }
 
+.presentacion__export .material-symbols-outlined {
+  font-size: 1.05rem;
+  vertical-align: middle;
+  margin-right: 0.3rem;
+}
+
 .presentacion__kicker {
   letter-spacing: 0.08em;
   text-transform: uppercase;
