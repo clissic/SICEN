@@ -799,6 +799,14 @@ export async function logout() {
   }
 }
 
+export async function logoutAll() {
+  try {
+    return await apiFetch("/api/sessions/logout-all", { method: "POST" });
+  } finally {
+    clearAuthToken();
+  }
+}
+
 export function carFinesPaginated(params) {
   const q = new URLSearchParams(params);
   return apiFetch(`/api/carFines/paginated?${q}`);

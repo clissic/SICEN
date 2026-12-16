@@ -15,6 +15,8 @@ sessionsRouter.post("/login", loginRateLimiter, sessionsController.login);
 
 sessionsRouter.post("/logout", optionalJwt, sessionsController.logout);
 
+sessionsRouter.post("/logout-all", ...loginOnly, sessionsController.logoutAll);
+
 sessionsRouter.post("/mfa/enroll", sessionsController.mfaEnroll);
 sessionsRouter.post(
   "/mfa/verify",

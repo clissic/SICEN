@@ -7,14 +7,16 @@ import { AnniversaryModal } from "./AnniversaryModal.jsx";
 import { NotificationsBell } from "./NotificationsBell.jsx";
 import { ThemeToggle, useBootstrapTheme } from "./ThemeToggle.jsx";
 
-function LogoutPowerButton({ onLogout, showLabel = false }) {
+function LogoutPowerButton({ onLogout, onLogoutAll, showLabel = false }) {
   async function handleClick() {
     const result = await Swal.fire({
       title: "Cerrar sesión",
-      text: "¿Confirma que desea cerrar la sesión?",
+      text: "Podés cerrar solo este navegador o todas las sesiones de la cuenta.",
       icon: "question",
       showCancelButton: true,
-      confirmButtonText: "Cerrar sesión",
+      showDenyButton: true,
+      confirmButtonText: "Solo este dispositivo",
+      denyButtonText: "Todos los dispositivos",
       cancelButtonText: "Cancelar",
       focusCancel: true,
       reverseButtons: true,
@@ -22,6 +24,10 @@ function LogoutPowerButton({ onLogout, showLabel = false }) {
 
     if (result.isConfirmed) {
       onLogout();
+      return;
+    }
+    if (result.isDenied) {
+      onLogoutAll();
     }
   }
 
@@ -46,7 +52,7 @@ function LogoutPowerButton({ onLogout, showLabel = false }) {
   );
 }
 
-function NavbarToolbar({ user, onLogout }) {
+function NavbarToolbar({ user, onLogout, onLogoutAll }) {
   const [compactNav, setCompactNav] = useState(() =>
     typeof window !== "undefined"
       ? window.matchMedia("(max-width: 575.98px)").matches
@@ -80,7 +86,11 @@ function NavbarToolbar({ user, onLogout }) {
             <ThemeToggle />
             {user ? <NotificationsBell embedded /> : null}
             {user ? (
-              <LogoutPowerButton onLogout={onLogout} showLabel />
+              <LogoutPowerButton
+                onLogout={onLogout}
+                onLogoutAll={onLogoutAll}
+                showLabel
+              />
             ) : null}
           </div>
         </div>
@@ -92,13 +102,15 @@ function NavbarToolbar({ user, onLogout }) {
     <div className="d-flex flex-column flex-sm-row align-items-sm-center gap-2 gap-sm-3 ms-auto text-end">
       <ThemeToggle />
       {user ? <NotificationsBell /> : null}
-      {user ? <LogoutPowerButton onLogout={onLogout} /> : null}
+      {user ? (
+        <LogoutPowerButton onLogout={onLogout} onLogoutAll={onLogoutAll} />
+      ) : null}
     </div>
   );
 }
 
 export function Layout({ children }) {
-  const { user, logout } = useAuth();
+  const { user, logout, logoutAll } = useAuth();
   const bsTheme = useBootstrapTheme();
   useDocumentSicenPopovers();
   const navbarEmblemSrc =
@@ -169,7 +181,11 @@ export function Layout({ children }) {
             </div>
           </Link>
 
-          <NavbarToolbar user={user} onLogout={logout} />
+          <NavbarToolbar
+            user={user}
+            onLogout={logout}
+            onLogoutAll={logoutAll}
+          />
         </div>
       </nav>
 

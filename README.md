@@ -126,6 +126,7 @@ Luego completá los valores según tu entorno (y recordá que **`JWT_SECRET` es 
 | `PORT` | Puerto HTTP del servidor (por defecto `3000`). |
 | `JWT_SECRET` | Firma de tokens. **Obligatoria en producción**; si falta, el proceso termina. En desarrollo puede omitirse (se usa un valor por defecto inseguro solo para local). |
 | `JWT_EXPIRES_IN` | Caducidad del access token (default `8h`). |
+| `TRUST_PROXY` | Confianza en cabeceras `X-Forwarded-*` (Express `trust proxy`). **Default seguro: `false`**. Detrás de Tailscale Funnel / nginx / Cloudflare usá `1` (un hop) para que el rate limit de login vea la IP real. También acepta `true`, un número de hops o una lista de IPs/subnets separadas por coma. |
 | `MFA_ENCRYPTION_KEY` | Cifrado AES-256-GCM del secreto TOTP de admin. **Obligatoria en producción** (distinta de `JWT_SECRET`); si falta, el proceso termina. |
 | `MFA_CHALLENGE_EXPIRES_IN` | Caducidad del token de desafío entre login y TOTP (default `5m`). |
 | `MONGO_URI` | Host/esquema Mongo (obligatoria en producción). **Sin** usuario ni contraseña en la URI. Atlas o el contenedor local; **no** hay cluster hardcodeado. |
@@ -335,7 +336,7 @@ Abrí **`http://localhost:5173`**. El proxy de Vite reenvía **`/api`** a **`htt
 
 ### Cliente y JWT
 
-El front guarda el access token en **`localStorage`** bajo la clave **`sicen_auth_token`** y envía **`Authorization: Bearer <token>`** en las peticiones a la API (`SICEN-front/src/api/client.js`). Login y signup guardan el token; logout y errores de sesión lo limpian cuando corresponde. Tras completar el manual, `completeUserTutorial()` actualiza el usuario en sesión vía `AuthContext.refresh()`.
+El front guarda el access token en **`localStorage`** bajo la clave **`sicen_auth_token`** y envía **`Authorization: Bearer <token>`** en las peticiones a la API (`SICEN-front/src/api/client.js`). Cada login/signup/MFA emite un JWT con **`jti`** y registra una fila en la colección Mongo **`auth-sessions`**. Logout (`POST /api/sessions/logout`) revoca **solo** esa sesión; **`POST /api/sessions/logout-all`** incrementa `tokenVersion` y cierra todas. Cambio/reset de contraseña, suspensión de habilitación o baja de cuenta también invalidan todas las sesiones. Tras desplegar esta versión, los JWT viejos **sin `jti`** dejan de valer: hay que volver a iniciar sesión. Tras completar el manual, `completeUserTutorial()` actualiza el usuario en sesión vía `AuthContext.refresh()`.
 
 ### Rutas SPA relevantes (usuarios y perfil)
 
@@ -391,7 +392,7 @@ El hosting debe servir el proceso Node que ya expone estáticos y la API, o adap
 
 | Montaje | Contenido típico |
 |---------|-------------------|
-| **`/api/sessions`** | `GET /me` (JWT opcional), `POST /login`, `POST /signup`, `POST /logout`. |
+| **`/api/sessions`** | `GET /me` (JWT opcional), `POST /login`, `POST /signup`, `POST /logout` (solo sesión actual), `POST /logout-all` (todas las sesiones + `tokenVersion++`), MFA (`/mfa/enroll`, `/mfa/verify`, `/mfa/disable`). |
 | **`/api/users`** | Usuarios, paginación, alta (incluye **`role`** en `createAndSendEmail` con reglas por rol — valores: `user` \| `skipper` \| `seaman` \| `agency` \| `admin` \| `superAdmin`; al crear se inicializan **`states`** por defecto y **`userTutorial: false`**), actualización (admite **`states`** en `PUT /updateUser/:id`, también vía `multipart` como JSON en campo `states`), borrado, formularios de contraseña y datos propios (**sin** `checkUserTutorial`). **`POST /newAccount`**: solicitud pública de cuenta (wizard del login; body con `accountType` y campos según tipo). **`POST /complete-user-tutorial`**: marca `userTutorial: true` para el usuario en sesión. Listado admin `GET /` incluye **`states`** para estadísticas. Respuestas de sesión (`login`, `GET /me`) exponen **`states`** normalizados y **`userTutorial`**. |
 | **`/api/units`** | Unidades registradas: listado, alta/baja/modificación (roles admin), `GET` por sigla para datos de escudo, contacto y **`portsUnderJurisdiction`** (puertos en jurisdicción). Alta/PUT multipart aceptan `puertosJurisdiccion` (JSON array). **`GET /api/units/public`** es un endpoint **sin autenticación** que devuelve un set mínimo (sigla y nombre) para alimentar el desplegable de **«Solicitar cuenta»**. |
 | **`/api/vessels`** | Buques: `POST /` alta inicial (JWT); **side effect:** si `vesselType === "Ultramar"` se crea automáticamente un placeholder en `vesselInspections` con `inspectionPerformed: false` (el alta del buque no se revierte si el placeholder falla, se registra `logger.warn`). `GET /paginated` listado paginado; `GET /by-type/:vesselType` picker (hasta 500); **`GET /by-type/:vesselType/search`** búsqueda parcial por `name` y/o `nationalRegistryNumber` (≥ 2 caracteres en al menos uno; `limit` default 15, máx. 30) — cliente `vesselsByTypeSearch`; `GET /by-business-id/:vesselId` detalle; `GET /by-business-id/:vesselId/for-edit` payload alineado al formulario de edición; `PUT /by-business-id/:vesselId` actualización; `DELETE /by-business-id/:vesselId` baja (**admin** / **superAdmin**, middleware `checkAdmin`); `POST /by-business-id/:vesselId/certificates` guardar certificado; `POST /by-business-id/:vesselId/extra-certificate-presets` agregar clave de preset «otro certificado» persistida en el documento del buque. **Administración náuta / staff:** **`GET/POST /deportivo/*`** (búsqueda para reclamar, `my-admin-status`, `request-admin` con prueba, cancelar, `unlink-vessel`); **`/admin-requests/*`** (aprobar/rechazar, documento de prueba, preview token); **`/by-business-id/:vesselId/administrators`** (listado, alta, baja). |
@@ -436,7 +437,7 @@ Los enlaces de correo usan la URL pública derivada de **`PUBLIC_APP_URL`** o **
 
 | Área | Política |
 |------|----------|
-| **Auth (JWT)** | `GET /api/sessions/me`: sin `Authorization` → usuario nulo; token inválido → `401`. Rutas protegidas: **`Authorization: Bearer`**. `POST /logout` es informativo (JWT stateless; el cliente borra el token). |
+| **Auth (JWT)** | Access token con `sub`, `tv` (`tokenVersion`) y `jti` (sesión). Guards comprueban `tv` y que el `jti` exista en `auth-sessions` y no esté revocado. `POST /logout` revoca solo el `jti` actual; `POST /logout-all` (JWT obligatorio) cierra todas e incrementa `tokenVersion`. |
 | **Tutorial obligatorio** | Tras login, si `userTutorial !== true`, la API de módulos operativos responde **`403`** con código **`USER_TUTORIAL_REQUIRED`** (mensaje orienta a completar Manual usuario). Orden de middlewares en rutas protegidas: autenticación → rol (si aplica) → **`checkUserTutorial`**. |
 | **Tokens de recuperación** | Endpoints públicos; conviene **rate limiting** en producción. |
 | **Usuarios** | Operaciones sensibles requieren roles (**admin** / **superAdmin** / reglas por ruta). Roles de producto adicionales (`skipper`, `seaman`, `agency`) no otorgan por sí solos privilegios de panel. Datos de contraseña no se exponen en respuestas de perfil. |

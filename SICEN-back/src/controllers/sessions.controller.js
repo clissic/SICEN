@@ -2,8 +2,13 @@ import { UserMongoose } from "../DAO/models/mongoose/users.mongoose.js";
 import { userService } from "../services/users.service.js";
 import { createHash, isValidPassword } from "../utils/Bcrypt.js";
 import { logger } from "../utils/logger.js";
-import { signAccessToken, verifyAccessToken } from "../utils/jwt.util.js";
+import { verifyAccessToken } from "../utils/jwt.util.js";
 import { mergeUserStatesFromDocument } from "../constants/userStates.js";
+import {
+  issueAccessSession,
+  revokeAllSessionsAndBumpTokenVersion,
+  revokeSessionByJti,
+} from "../services/authSessions.service.js";
 import {
   buildMfaChallengeResponse,
   confirmEnrollment,
@@ -18,6 +23,13 @@ import {
   isMfaChallengePayload,
   verifyMfaChallengeToken,
 } from "../utils/mfaJwt.util.js";
+
+function requestSessionMeta(req) {
+  return {
+    userAgent: req.headers?.["user-agent"] || "",
+    ip: req.ip || "",
+  };
+}
 
 function publicShape(user) {
   return publicUserShape(user);
@@ -116,12 +128,12 @@ class SessionsController {
         email: normalizedEmail,
         password: createHash(password),
       });
-      const token = signAccessToken(created._id, created.tokenVersion);
+      const issued = await issueAccessSession(created, requestSessionMeta(req));
       logger.info("User registration successful: " + email);
       return res.status(201).json({
         ok: true,
         user: publicShape(created),
-        token,
+        token: issued.token,
       });
     } catch (err) {
       logger.info("signup error: " + err);
@@ -204,11 +216,11 @@ class SessionsController {
       logger.info(
         `${user.rank} ${user.first_name} ${user.last_name} logged in as ${user.role}`
       );
-      const token = signAccessToken(user._id, user.tokenVersion);
+      const issued = await issueAccessSession(user, requestSessionMeta(req));
       return res.status(200).json({
         ok: true,
         user: publicShape(user),
-        token,
+        token: issued.token,
       });
     } catch (err) {
       logger.info("login error: " + err);
@@ -219,12 +231,10 @@ class SessionsController {
   async logout(req, res) {
     try {
       const user = req.user;
-      if (user?._id) {
-        await UserMongoose.updateOne(
-          { _id: user._id },
-          { $inc: { tokenVersion: 1 } }
-        );
-        logger.info(`Logout: tokenVersion incrementada para ${user.email}`);
+      const jti = req.sessionJti;
+      if (user?._id && jti) {
+        await revokeSessionByJti(jti);
+        logger.info(`Logout: sesión ${jti} revocada para ${user.email}`);
       }
       return res.status(200).json({
         ok: true,
@@ -235,6 +245,32 @@ class SessionsController {
       return res.status(200).json({
         ok: true,
         msg: "Sesión cerrada.",
+      });
+    }
+  }
+
+  async logoutAll(req, res) {
+    try {
+      const user = req.user;
+      if (!user?._id) {
+        return res.status(401).json({
+          ok: false,
+          msg: "Debe iniciar sesión.",
+        });
+      }
+      await revokeAllSessionsAndBumpTokenVersion(user._id);
+      logger.info(
+        `Logout all: tokenVersion incrementada y sesiones revocadas para ${user.email}`
+      );
+      return res.status(200).json({
+        ok: true,
+        msg: "Se cerraron todas las sesiones de la cuenta.",
+      });
+    } catch (err) {
+      logger.error("logoutAll error: " + err);
+      return res.status(500).json({
+        ok: false,
+        msg: "No se pudieron cerrar todas las sesiones.",
       });
     }
   }
@@ -274,7 +310,11 @@ class SessionsController {
           user: publicShape(user),
         });
       }
-      const issued = await verifyMfaChallenge(user, req.body?.code);
+      const issued = await verifyMfaChallenge(
+        user,
+        req.body?.code,
+        requestSessionMeta(req)
+      );
       return res.status(200).json({
         ...issued,
         msg: "Ingreso correcto.",
