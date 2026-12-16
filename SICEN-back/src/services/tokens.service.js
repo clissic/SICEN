@@ -13,6 +13,7 @@ import { transport } from "../utils/nodemailer.js";
 import { generateRandomCode } from "../utils/random-code.js";
 import { usersModel } from "../DAO/models/users.model.js";
 import { recoverTokensModel } from "../DAO/models/tokens.model.js";
+import { revokeAllSessionsForUser } from "./authSessions.service.js";
 
 class RecoverTokensService {
   async create({token, email, expire}) {
@@ -38,6 +39,7 @@ class RecoverTokensService {
       await usersModel.updatePassword({ email, password });
       const user = await usersModel.findByEmail(email);
       if (user?._id) {
+        await revokeAllSessionsForUser(user._id);
         await usersModel.incrementTokenVersion(user._id);
         logger.info(
           `recoverPass: tokenVersion incrementada para ${email} (tokens previos revocados)`

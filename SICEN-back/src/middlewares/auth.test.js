@@ -1,6 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import jwt from "jsonwebtoken";
 import { checkLogin, optionalJwt } from "./auth.js";
 import { signAccessToken } from "../utils/jwt.util.js";
+import { userService } from "../services/users.service.js";
+import { findActiveSessionByJti } from "../services/authSessions.service.js";
 
 vi.mock("../utils/logger.js", () => ({
   logger: {
@@ -16,19 +19,33 @@ vi.mock("../services/users.service.js", () => ({
   },
 }));
 
-describe("auth middlewares con tokenVersion", () => {
+vi.mock("../services/authSessions.service.js", () => ({
+  findActiveSessionByJti: vi.fn(),
+}));
+
+describe("auth middlewares con tokenVersion y sesiones", () => {
   let req, res, next;
 
   beforeEach(() => {
     req = {
       headers: {},
       user: null,
+      sessionJti: null,
     };
     res = {
-      status: vi.fn().mockReturnThis(),
-      json: vi.fn().mockReturnThis(),
+      headersSent: false,
+      status: vi.fn(function status(code) {
+        this.statusCode = code;
+        return this;
+      }),
+      json: vi.fn(function json(body) {
+        this.headersSent = true;
+        this.body = body;
+        return this;
+      }),
     };
     next = vi.fn();
+    vi.clearAllMocks();
   });
 
   describe("checkLogin", () => {
@@ -52,6 +69,41 @@ describe("auth middlewares con tokenVersion", () => {
         expect.objectContaining({
           ok: false,
           msg: expect.stringContaining("inválido"),
+        })
+      );
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it("rechaza access token sin jti", async () => {
+      const token = signAccessToken("user-test-1", 0);
+      req.headers.authorization = `Bearer ${token}`;
+      await checkLogin(req, res, next);
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ok: false,
+          code: "SESSION_REQUIRED",
+        })
+      );
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it("rechaza sesión revocada aunque tokenVersion coincida", async () => {
+      userService.findById.mockResolvedValueOnce({
+        _id: "user-test-1",
+        email: "a@b.c",
+        tokenVersion: 1,
+        password: "x",
+      });
+      findActiveSessionByJti.mockResolvedValueOnce(null);
+      const token = signAccessToken("user-test-1", 1, "revoked-jti");
+      req.headers.authorization = `Bearer ${token}`;
+      await checkLogin(req, res, next);
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ok: false,
+          code: "SESSION_REVOKED",
         })
       );
       expect(next).not.toHaveBeenCalled();
@@ -81,14 +133,14 @@ describe("auth middlewares con tokenVersion", () => {
   });
 });
 
-describe("tokenVersion en payload JWT", () => {
-  it("incluye tokenVersion en el JWT generado", () => {
-    const userId = "507f1f77bcf86cd799439011";
+describe("tokenVersion y jti en payload JWT", () => {
+  it("incluye tokenVersion y jti en el JWT generado", () => {
+    const userId = "user-test-1";
     const tokenVersion = 5;
-    const token = signAccessToken(userId, tokenVersion);
-    const jwt = require("jsonwebtoken");
+    const token = signAccessToken(userId, tokenVersion, "jti-abc");
     const decoded = jwt.decode(token);
     expect(decoded.sub).toBe(userId);
     expect(decoded.tv).toBe(tokenVersion);
+    expect(decoded.jti).toBe("jti-abc");
   });
 });

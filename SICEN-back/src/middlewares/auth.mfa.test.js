@@ -4,6 +4,10 @@ vi.mock("../services/users.service.js", () => ({
   userService: { findById: vi.fn() },
 }));
 
+vi.mock("../services/authSessions.service.js", () => ({
+  findActiveSessionByJti: vi.fn(),
+}));
+
 vi.mock("../utils/logger.js", () => ({
   logger: { info: vi.fn(), warning: vi.fn(), error: vi.fn() },
 }));
@@ -12,6 +16,7 @@ import { checkLogin, optionalJwt, toPublicUser } from "./auth.js";
 import { signMfaChallengeToken } from "../utils/mfaJwt.util.js";
 import { signAccessToken } from "../utils/jwt.util.js";
 import { userService } from "../services/users.service.js";
+import { findActiveSessionByJti } from "../services/authSessions.service.js";
 
 function mockRes() {
   const res = {
@@ -72,7 +77,13 @@ describe("guards rechazan el token de desafío MFA", () => {
       tokenVersion: 0,
       mfa: { enabled: false },
     });
-    const token = signAccessToken("abc", 0);
+    findActiveSessionByJti.mockResolvedValueOnce({
+      jti: "session-1",
+      userId: "abc",
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 3600000),
+    });
+    const token = signAccessToken("abc", 0, "session-1");
     const req = { headers: { authorization: `Bearer ${token}` } };
     const res = mockRes();
     let nextCalled = false;
@@ -82,6 +93,7 @@ describe("guards rechazan el token de desafío MFA", () => {
     expect(nextCalled).toBe(true);
     expect(req.user.mfaEnabled).toBe(false);
     expect(req.user.password).toBeUndefined();
+    expect(req.sessionJti).toBe("session-1");
   });
 
   it("checkLogin rechaza un JWT de MFA con tv desfasado", async () => {
@@ -92,7 +104,7 @@ describe("guards rechazan el token de desafío MFA", () => {
       tokenVersion: 4,
       mfa: { enabled: true },
     });
-    const token = signAccessToken("abc", 3);
+    const token = signAccessToken("abc", 3, "session-old");
     const req = { headers: { authorization: `Bearer ${token}` } };
     const res = mockRes();
     await checkLogin(req, res, () => {});

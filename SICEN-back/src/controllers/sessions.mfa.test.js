@@ -21,6 +21,24 @@ vi.mock("../utils/mfaQr.util.js", () => ({
   otpauthToDataUrl: vi.fn(async () => "data:image/png;base64,QQ"),
 }));
 
+vi.mock("../services/authSessions.service.js", async () => {
+  const { signAccessToken } = await import("../utils/jwt.util.js");
+  return {
+    issueAccessSession: vi.fn(async (user) => {
+      const jti = "mfa-controller-jti";
+      return {
+        token: signAccessToken(user._id, user.tokenVersion, jti),
+        jti,
+        expiresAt: new Date(Date.now() + 3600000),
+      };
+    }),
+    revokeSessionByJti: vi.fn(),
+    revokeAllSessionsAndBumpTokenVersion: vi.fn(),
+    revokeAllSessionsForUser: vi.fn(),
+    findActiveSessionByJti: vi.fn(),
+  };
+});
+
 import { UserMongoose } from "../DAO/models/mongoose/users.mongoose.js";
 import { isValidPassword } from "../utils/Bcrypt.js";
 import { sessionsController } from "./sessions.controller.js";
@@ -158,6 +176,7 @@ describe("login MFA (admins)", () => {
     const payload = verifyAccessToken(res.body.token);
     expect(payload.sub).toBe(String(user._id));
     expect(payload.tv).toBe(3);
+    expect(payload.jti).toBeTruthy();
     expect(payload.purpose).toBeUndefined();
   });
 

@@ -1,4 +1,5 @@
 import { userService } from "../services/users.service.js";
+import { findActiveSessionByJti } from "../services/authSessions.service.js";
 import { logger } from "../utils/logger.js";
 import { verifyAccessToken } from "../utils/jwt.util.js";
 import { isMfaChallengePayload } from "../utils/mfaJwt.util.js";
@@ -29,38 +30,72 @@ function bearerToken(req) {
   return h.slice(7).trim();
 }
 
-/** Para rutas públicas que pueden llevar JWT: sin header → `req.user = null`; token inválido → 401. */
+async function resolveAccessUser(payload, res) {
+  const { sub, tv, jti } = payload;
+  if (!jti) {
+    return res.status(401).json({
+      ok: false,
+      msg: "Su sesión ya no es válida. Inicie sesión nuevamente.",
+      code: "SESSION_REQUIRED",
+    });
+  }
+  const userDoc = await userService.findById(sub);
+  if (!userDoc) {
+    return res.status(401).json({
+      ok: false,
+      msg: "Usuario del token no encontrado.",
+    });
+  }
+  const userTokenVersion = Number(userDoc.tokenVersion) || 0;
+  const tokenTv = Number(tv) || 0;
+  if (tokenTv !== userTokenVersion) {
+    logger.info(
+      `auth: token revocado (tv=${tokenTv}, user tv=${userTokenVersion}) para ${userDoc.email}`
+    );
+    return res.status(401).json({
+      ok: false,
+      msg: "Su sesión fue cerrada. Por favor, inicie sesión nuevamente.",
+    });
+  }
+  const session = await findActiveSessionByJti(jti);
+  if (!session) {
+    logger.info(
+      `auth: sesión revocada o inexistente (jti=${jti}) para ${userDoc.email}`
+    );
+    return res.status(401).json({
+      ok: false,
+      msg: "Su sesión fue cerrada. Por favor, inicie sesión nuevamente.",
+      code: "SESSION_REVOKED",
+    });
+  }
+  if (String(session.userId) !== String(userDoc._id)) {
+    return res.status(401).json({
+      ok: false,
+      msg: "Sesión inválida.",
+    });
+  }
+  return {
+    user: toPublicUser(userDoc),
+    jti: String(jti),
+  };
+}
+
 export async function optionalJwt(req, res, next) {
   try {
     const token = bearerToken(req);
     if (!token) {
       req.user = null;
+      req.sessionJti = null;
       return next();
     }
     const payload = verifyAccessToken(token);
     if (isMfaChallengePayload(payload)) {
       return rejectMfaChallengeToken(res);
     }
-    const { sub, tv } = payload;
-    const userDoc = await userService.findById(sub);
-    if (!userDoc) {
-      return res.status(401).json({
-        ok: false,
-        msg: "Usuario del token no encontrado.",
-      });
-    }
-    const userTokenVersion = Number(userDoc.tokenVersion) || 0;
-    const tokenTv = Number(tv) || 0;
-    if (tokenTv !== userTokenVersion) {
-      logger.info(
-        `optionalJwt: token revocado (tv=${tokenTv}, user tv=${userTokenVersion}) para ${userDoc.email}`
-      );
-      return res.status(401).json({
-        ok: false,
-        msg: "Su sesión fue cerrada. Por favor, inicie sesión nuevamente.",
-      });
-    }
-    req.user = toPublicUser(userDoc);
+    const resolved = await resolveAccessUser(payload, res);
+    if (res.headersSent) return;
+    req.user = resolved.user;
+    req.sessionJti = resolved.jti;
     return next();
   } catch (e) {
     logger.info("optionalJwt: " + e.message);
@@ -71,7 +106,6 @@ export async function optionalJwt(req, res, next) {
   }
 }
 
-/** Rutas que exigen usuario autenticado (JWT). */
 export async function checkLogin(req, res, next) {
   try {
     const token = bearerToken(req);
@@ -82,23 +116,10 @@ export async function checkLogin(req, res, next) {
     if (isMfaChallengePayload(payload)) {
       return rejectMfaChallengeToken(res);
     }
-    const { sub, tv } = payload;
-    const userDoc = await userService.findById(sub);
-    if (!userDoc) {
-      return res.status(401).json({ ok: false, msg: "Sesión inválida." });
-    }
-    const userTokenVersion = Number(userDoc.tokenVersion) || 0;
-    const tokenTv = Number(tv) || 0;
-    if (tokenTv !== userTokenVersion) {
-      logger.info(
-        `checkLogin: token revocado (tv=${tokenTv}, user tv=${userTokenVersion}) para ${userDoc.email}`
-      );
-      return res.status(401).json({
-        ok: false,
-        msg: "Su sesión fue cerrada. Por favor, inicie sesión nuevamente.",
-      });
-    }
-    req.user = toPublicUser(userDoc);
+    const resolved = await resolveAccessUser(payload, res);
+    if (res.headersSent) return;
+    req.user = resolved.user;
+    req.sessionJti = resolved.jti;
     return next();
   } catch (e) {
     logger.info("checkLogin: " + e.message);
@@ -123,7 +144,6 @@ export function checkAdmin(req, res, next) {
   return next();
 }
 
-/** Tras `checkLogin`: solo el propio usuario o admin/superAdmin pueden acceder a `req.params.id`. */
 export function checkSelfOrAdmin(req, res, next) {
   const user = req.user;
   if (!user) {
@@ -147,10 +167,6 @@ export function checkSelfOrAdmin(req, res, next) {
 
 const FINE_MODIFY_ROLES = new Set(["admin", "superAdmin", "contable"]);
 
-/**
- * Debe ejecutarse después de `checkLogin` (y de middlewares de rol si aplican).
- * Bloquea el acceso si `userTutorial` no es true.
- */
 export function checkUserTutorial(req, res, next) {
   const user = req.user;
   if (!user) {

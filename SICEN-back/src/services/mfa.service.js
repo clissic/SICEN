@@ -5,7 +5,7 @@ import {
   roleRequiresMfa,
 } from "../constants/mfa.js";
 import { logger } from "../utils/logger.js";
-import { signAccessToken } from "../utils/jwt.util.js";
+import { issueAccessSession } from "./authSessions.service.js";
 import { toPublicUser } from "../middlewares/auth.js";
 import { mergeUserStatesFromDocument } from "../constants/userStates.js";
 import {
@@ -61,8 +61,9 @@ export function publicUserShape(user) {
   };
 }
 
-function issueAccessToken(user) {
-  return signAccessToken(user._id, user.tokenVersion);
+async function issueAccessToken(user, meta = {}) {
+  const issued = await issueAccessSession(user, meta);
+  return issued.token;
 }
 
 function ensureMfaSubdoc(user) {
@@ -259,7 +260,7 @@ async function verifyEnabledMfa(user, code) {
  * Completa el segundo paso del login (challenge MFA).
  * Si hay un enrolamiento pendiente, el código TOTP lo confirma.
  */
-export async function verifyMfaChallenge(user, code) {
+export async function verifyMfaChallenge(user, code, meta = {}) {
   const trimmed = String(code ?? "").trim();
   if (!trimmed) {
     throw httpError("Ingresá el código de verificación.", 400);
@@ -282,10 +283,11 @@ export async function verifyMfaChallenge(user, code) {
   logger.info(
     `${user.rank} ${user.first_name} ${user.last_name} logged in as ${user.role} (MFA)`
   );
+  const token = await issueAccessToken(user, meta);
   return {
     ok: true,
     user: publicUserShape(user),
-    token: issueAccessToken(user),
+    token,
   };
 }
 

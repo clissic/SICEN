@@ -13,6 +13,21 @@ vi.mock("../utils/logger.js", () => ({
 
 vi.mock("../utils/jwt.util.js", () => ({
   signAccessToken: vi.fn(() => "mock-jwt-token"),
+  verifyAccessToken: vi.fn(),
+}));
+
+vi.mock("../services/authSessions.service.js", () => ({
+  issueAccessSession: vi.fn(async () => ({
+    token: "mock-jwt-token",
+    jti: "mock-jti",
+    expiresAt: new Date(Date.now() + 3600000),
+  })),
+  revokeSessionByJti: vi.fn(async () => ({ modifiedCount: 1 })),
+  revokeAllSessionsAndBumpTokenVersion: vi.fn(async () => ({
+    _id: "123",
+    tokenVersion: 1,
+  })),
+  revokeAllSessionsForUser: vi.fn(async () => ({ modifiedCount: 1 })),
 }));
 
 describe("sessionsController - account lockout", () => {

@@ -85,6 +85,11 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  const logoutAll = useCallback(async () => {
+    await api.logoutAll();
+    setUser(null);
+  }, []);
+
   const value = useMemo(
     () => ({
       user,
@@ -94,8 +99,9 @@ export function AuthProvider({ children }) {
       completeMfaLogin,
       signup,
       logout,
+      logoutAll,
     }),
-    [user, refresh, login, completeMfaLogin, signup, logout],
+    [user, refresh, login, completeMfaLogin, signup, logout, logoutAll],
   );
 
   return (
