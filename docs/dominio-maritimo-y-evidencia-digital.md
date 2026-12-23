@@ -190,21 +190,50 @@ Comportamiento:
 
 Los schemas definen un índice TTL sobre `{ expireAt: 1 }` con `expireAfterSeconds: 0` y `partialFilterExpression: { pinned: false }`. Si en Atlas (u otra instancia) ya existía un índice llamado `expireAt_1` **sin** esas opciones (índice plano), Mongoose **no** lo reemplaza solo: Mongo nunca borra documentos expirados y la base puede llenar la cuota.
 
-Procedimiento operativo (solo las cuatro colecciones de origen; no corre al arrancar el server):
+Procedimiento operativo (solo las cuatro colecciones de origen; no corre al arrancar el server). El dry-run conecta con `autoIndex` y `autoCreate` desactivados: no crea colecciones ni construye el índice TTL.
 
-1. **Backup verificado** con `mongodump` de `aisrawmessages`, `aissignalgaps`, `providerresponses` y `simulationruns`. Conservar el archivo.
-2. **Dry-run** (no modifica nada; imprime definición del índice `expireAt` y conteos: total, `pinned: true`, expirados no fijados, sin `expireAt`):
+1. **Backup verificado** de `aisrawmessages`, `aissignalgaps`, `providerresponses` y `simulationruns`. Elegí **una** forma; comprobá tamaños > 0 **antes** del apply. Conservar el backup. `ORIGIN_TTL_BACKUP_FILE` acepta archive o directorio.
+
+**Opción A — directorio** (recomendado para volcar solo las cuatro colecciones; `mongodump` acepta una `--collection` por corrida y escribe bajo `--out/<db>/`):
+
+```bash
+OUT=/ruta/origin-ttl-dump
+mkdir -p "$OUT"
+for c in aisrawmessages aissignalgaps providerresponses simulationruns; do
+  mongodump --uri="$MONGO_URI" --db=SIGMU_DB --collection="$c" --out="$OUT"
+done
+ls -la "$OUT/SIGMU_DB"/aisrawmessages.bson \
+  "$OUT/SIGMU_DB"/aissignalgaps.bson \
+  "$OUT/SIGMU_DB"/providerresponses.bson \
+  "$OUT/SIGMU_DB"/simulationruns.bson
+```
+
+**Opción B — archive** (archivo único no vacío vía `mongodump --archive`). Un archive suele ser de toda la DB (o de una sola colección por archivo); el script solo comprueba que el path exista, sea archivo y no esté vacío:
+
+```bash
+ARCHIVE=/ruta/SIGMU_DB.archive
+mongodump --uri="$MONGO_URI" --db=SIGMU_DB --archive="$ARCHIVE"
+ls -la "$ARCHIVE"
+```
+
+2. **Dry-run** (no modifica la base; imprime definición del índice `expireAt` y conteos: total, `pinned: true`, expirados no fijados, sin `expireAt`):
 
 ```bash
 cd SICEN-back
 npm run repair:origin-ttl-indexes
 ```
 
-3. **Apply** solo con backup existente y no vacío:
+3. **Apply** solo con `ORIGIN_TTL_BACKUP_FILE` apuntando al backup **ya verificado** (archive no vacío **o** directorio con los cuatro `.bson` no vacíos). Sin eso el script se niega a aplicar:
 
 ```bash
 cd SICEN-back
-ORIGIN_TTL_BACKUP_FILE=/ruta/al/mongodump-verificado \
+# directorio:
+ORIGIN_TTL_BACKUP_FILE=/ruta/origin-ttl-dump \
+ORIGIN_TTL_INDEX_APPLY=true \
+npm run repair:origin-ttl-indexes
+
+# o archive:
+ORIGIN_TTL_BACKUP_FILE=/ruta/origin-ttl.archive \
 ORIGIN_TTL_INDEX_APPLY=true \
 npm run repair:origin-ttl-indexes
 ```
@@ -265,7 +294,7 @@ Ver `.env.example` (raíz) y `SICEN-back/.env.example`. Resumen:
 
 | Grupo | Variables | Notas |
 |-------|-----------|-------|
-| Origen | `ORIGIN_DATA_ENABLED`, `AIS_RAW_TTL_DAYS`, `PROVIDER_RESPONSE_TTL_DAYS`, `SIMULATION_RUN_TTL_DAYS`, `AIS_SIGNAL_GAP_MINUTES` | Defaults pensados para Atlas chico. Retención, pin/unpin e índices TTL: § 5.1.1–5.1.2. Repair: `ORIGIN_TTL_BACKUP_FILE` + `ORIGIN_TTL_INDEX_APPLY=true` (nunca en startup). |
+| Origen | `ORIGIN_DATA_ENABLED`, `AIS_RAW_TTL_DAYS`, `PROVIDER_RESPONSE_TTL_DAYS`, `SIMULATION_RUN_TTL_DAYS`, `AIS_SIGNAL_GAP_MINUTES` | Defaults pensados para Atlas chico. Retención, pin/unpin e índices TTL: § 5.1.1–5.1.2. Repair: `ORIGIN_TTL_BACKUP_FILE` (archive o directorio mongodump verificado) + `ORIGIN_TTL_INDEX_APPLY=true` (nunca en startup). |
 | Storage | `STORAGE_DRIVER`, `S3_*` | Default `local`. Ejemplo MinIO: `docker-compose.s3-example.yml` (credenciales falsas). |
 | Paquete | `EVIDENCE_PACKAGE_PRIVATE_KEY`, `EVIDENCE_PACKAGE_PUBLIC_KEY`, `EVIDENCE_PACKAGE_SIGNING_ALG=ed25519`, `EVIDENCE_PACKAGE_KEY_VERSION` | Nunca commitear PEM reales. |
 
