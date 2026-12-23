@@ -132,7 +132,7 @@ Hay que vincular la evidencia a la parte o al hecho relevante (p. ej. que un MMS
 | No destruir evidencia / conservación | Anulación con `voidedAt` / `voidedBy` / `voidReason`; listados excluyen anuladas | `utils/voidRecord.js`; `POST .../void/...`; UI `/anular` | [#26](https://github.com/clissic/SICEN/pull/26) | Patrullas y usuarios **no** son evidencia: siguen con flujos de borrado/gestión propios. |
 | Cadena de custodia (pp. 51–52) | Log append-only encadenado; sin update/delete | `utils/custodyAudit.js`; `GET /api/custody/entity/:type/:id`; `GET /api/custody/verify`; UI `/evidencia-digital/custodia` | [#27](https://github.com/clissic/SICEN/pull/27) | Solo **admin** / **superAdmin** leen el historial. |
 | Versionado ante edición | Archivo previo archivado como `.prev-...` | `utils/fineProveVersioning.js`; `archiveStoredInspectionPdf` | [#27](https://github.com/clissic/SICEN/pull/27) | Avatares y otros no-evidencia pueden seguir el flujo de borrado de archivo. |
-| Datos de origen / crudos (fig. 2; contexto pp. 48–49, 76 en la serie del manual) | AIS NMEA/AISStream, providers, sims con hash + TTL + pin | `originDataWriter.service.js`; `/api/originData/*`; UI `/evidencia-digital/datos-origen` | [#28](https://github.com/clissic/SICEN/pull/28) | TTL borra lo **no fijado** (defaults 7/30/90 días). Si Mongo falla al escribir, el bridge/proxy sigue (dato operativo sin persistir). |
+| Datos de origen / crudos (fig. 2; contexto pp. 48–49, 76 en la serie del manual) | AIS NMEA/AISStream, providers, sims con hash + TTL + pin | `originDataWriter.service.js`; `/api/originData/*`; UI `/evidencia-digital/datos-origen`; repair `npm run repair:origin-ttl-indexes` | [#28](https://github.com/clissic/SICEN/pull/28) | TTL borra lo **no fijado** (defaults 7/30/90 días) solo si el índice TTL está bien (§ 5.1.2). Paquetes: solo origen fijado. Si Mongo falla al escribir, el bridge/proxy sigue (dato operativo sin persistir). |
 | Almacenamiento seguro | Driver `local` o S3/compatible privado, SSE, URL firmada | `STORAGE_DRIVER`; `services/storage/*`; `docker-compose.s3-example.yml` | [#29](https://github.com/clissic/SICEN/pull/29) | Default local. Versioning/Object Lock del bucket son ops de deploy, no código. |
 | Paquete presentable + firma digital (pp. 51–52) | ZIP: manifest, informe, custodia, origen fijado, `SHA256SUMS`, Ed25519 | `/api/evidence-packages`; `npm run verify:evidence-package`; UI en Custodia | [#30](https://github.com/clissic/SICEN/pull/30) | **ML-DSA (FIPS 204) pendiente** hasta soporte mantenido en Node. Sin clave PEM configurada no se genera el paquete. |
 | Confiabilidad / testimonio (pp. 53, 64) | `report.html` con metodología; hashes; inputs/versión de sims | `evidencePackageReport.js`; `simulationRuns` | [#28](https://github.com/clissic/SICEN/pull/28), [#30](https://github.com/clissic/SICEN/pull/30) | SICEN no emite dictamen pericial. Sims HC/SAR son **estimadas**, no observadas. Proveedores externos: confiabilidad del sistema tercero queda fuera del repo. |
@@ -168,7 +168,83 @@ Flujo pensado para **admin** / **superAdmin** (las APIs de custodia, origen y pa
    - `POST /api/originData/pin` (quita `expireAt`, marca `pinned: true`; queda en custodia como `pin` / `originPin`).
 5. Confirmar que la multa o inspección del caso ya tiene sus archivos con SHA-256 (si son pruebas de multa o PDF de inspección).
 
-Sin pin, el TTL puede borrar crudos (defaults: AIS 7 días, providers 30, simulaciones 90).
+Sin pin, el TTL puede borrar crudos (ver § 5.1.1). Los paquetes de evidencia **solo incluyen registros de origen fijados** (`pinned: true`) vinculados al MMSI del caso.
+
+### 5.1.1 Retención TTL, pin y unpin
+
+Colecciones: `aisrawmessages`, `aissignalgaps`, `providerresponses`, `simulationruns`. Los documentos se escriben con `pinned: false` y un `expireAt` calculado desde la fecha del registro.
+
+| Colección | Variable de entorno | Default |
+|-----------|---------------------|---------|
+| AIS crudo + huecos de señal | `AIS_RAW_TTL_DAYS` | 7 |
+| Respuestas de proveedores (Skylight/GFW) | `PROVIDER_RESPONSE_TTL_DAYS` | 30 |
+| Corridas de simulación (HC/SAR) | `SIMULATION_RUN_TTL_DAYS` | 90 |
+
+Comportamiento:
+
+- **Pin** (`POST /api/originData/pin`): `pinned: true` y se elimina `expireAt`. El monitor TTL de Mongo **no** borra fijados (el índice TTL usa `partialFilterExpression: { pinned: false }`).
+- **Unpin** (`POST /api/originData/unpin`): `pinned: false` y se **recalcula** `expireAt` desde la fecha original del registro (`receivedAt` / fin del hueco / `completedAt`) más el TTL de la colección. Un registro antiguo que se desafija puede quedar ya vencido y expirar poco después.
+- El borrado lo hace únicamente el **monitor TTL de MongoDB**, no la API ni scripts de mantenimiento.
+
+### 5.1.2 Problema del índice plano `expireAt_1` y reparación
+
+Los schemas definen un índice TTL sobre `{ expireAt: 1 }` con `expireAfterSeconds: 0` y `partialFilterExpression: { pinned: false }`. Si en Atlas (u otra instancia) ya existía un índice llamado `expireAt_1` **sin** esas opciones (índice plano), Mongoose **no** lo reemplaza solo: Mongo nunca borra documentos expirados y la base puede llenar la cuota.
+
+Procedimiento operativo (solo las cuatro colecciones de origen; no corre al arrancar el server). El dry-run conecta con `autoIndex` y `autoCreate` desactivados: no crea colecciones ni construye el índice TTL.
+
+1. **Backup verificado** de `aisrawmessages`, `aissignalgaps`, `providerresponses` y `simulationruns`. Elegí **una** forma; comprobá el backup **antes** del apply. Conservar el backup. `ORIGIN_TTL_BACKUP_FILE` acepta archive o directorio.
+
+**Opción A — directorio** (recomendado para volcar solo las cuatro colecciones; `mongodump` acepta una `--collection` por corrida y escribe bajo `--out/<db>/`):
+
+```bash
+OUT=/ruta/origin-ttl-dump
+mkdir -p "$OUT"
+for c in aisrawmessages aissignalgaps providerresponses simulationruns; do
+  mongodump --uri="$MONGO_URI" --db=SIGMU_DB --collection="$c" --out="$OUT"
+done
+ls -la "$OUT/SIGMU_DB"/aisrawmessages.bson \
+  "$OUT/SIGMU_DB"/aissignalgaps.bson \
+  "$OUT/SIGMU_DB"/providerresponses.bson \
+  "$OUT/SIGMU_DB"/simulationruns.bson \
+  "$OUT/SIGMU_DB"/*.metadata.json
+```
+
+Una colección **vacía** (p. ej. `simulationruns` en la demo) aparece como `simulationruns.bson` de **0 bytes** más `simulationruns.metadata.json`. Eso es un dump válido: el script lo acepta. Falta el `.bson` o un `.bson` de 0 bytes **sin** su `.metadata.json` → se rechaza.
+
+**Opción B — archive** (archivo único no vacío vía `mongodump --archive`). Un archive suele ser de toda la DB (o de una sola colección por archivo); el script solo comprueba que el path exista, sea archivo y no esté vacío:
+
+```bash
+ARCHIVE=/ruta/SIGMU_DB.archive
+mongodump --uri="$MONGO_URI" --db=SIGMU_DB --archive="$ARCHIVE"
+ls -la "$ARCHIVE"
+```
+
+2. **Dry-run** (no modifica la base; imprime definición del índice `expireAt` y conteos: total, `pinned: true`, expirados no fijados, sin `expireAt`):
+
+```bash
+cd SICEN-back
+npm run repair:origin-ttl-indexes
+```
+
+3. **Apply** solo con `ORIGIN_TTL_BACKUP_FILE` apuntando al backup **ya verificado** (archive no vacío **o** directorio con los cuatro `.bson` presentes; colección vacía = `.bson` 0 bytes + `.metadata.json`). Sin eso el script se niega a aplicar:
+
+```bash
+cd SICEN-back
+# directorio:
+ORIGIN_TTL_BACKUP_FILE=/ruta/origin-ttl-dump \
+ORIGIN_TTL_INDEX_APPLY=true \
+npm run repair:origin-ttl-indexes
+
+# o archive:
+ORIGIN_TTL_BACKUP_FILE=/ruta/origin-ttl.archive \
+ORIGIN_TTL_INDEX_APPLY=true \
+npm run repair:origin-ttl-indexes
+```
+
+4. **Verificar** en la salida (o con `listIndexes`) que `expireAt_1` tiene `expireAfterSeconds: 0` y `partialFilterExpression: { pinned: false }`. Comparar conteos con el dry-run. Guardar el backup.
+5. El script **no elimina documentos**. Tras el repair, el monitor TTL de Mongo borrará los ya vencidos y no fijados. El dueño del sistema aprobó dejar que esos registros expirados no fijados se borren, porque quedan en el backup.
+
+Script: `SICEN-back/scripts/repairOriginDataTtlIndexes.js` (`npm run repair:origin-ttl-indexes`). Skill: `origin-data-retention`.
 
 ### 5.2 Generar el paquete
 
@@ -221,7 +297,7 @@ Ver `.env.example` (raíz) y `SICEN-back/.env.example`. Resumen:
 
 | Grupo | Variables | Notas |
 |-------|-----------|-------|
-| Origen | `ORIGIN_DATA_ENABLED`, `AIS_RAW_TTL_DAYS`, `PROVIDER_RESPONSE_TTL_DAYS`, `SIMULATION_RUN_TTL_DAYS`, `AIS_SIGNAL_GAP_MINUTES` | Defaults pensados para Atlas chico. |
+| Origen | `ORIGIN_DATA_ENABLED`, `AIS_RAW_TTL_DAYS`, `PROVIDER_RESPONSE_TTL_DAYS`, `SIMULATION_RUN_TTL_DAYS`, `AIS_SIGNAL_GAP_MINUTES` | Defaults pensados para Atlas chico. Retención, pin/unpin e índices TTL: § 5.1.1–5.1.2. Repair: `ORIGIN_TTL_BACKUP_FILE` (archive o directorio mongodump verificado) + `ORIGIN_TTL_INDEX_APPLY=true` (nunca en startup). |
 | Storage | `STORAGE_DRIVER`, `S3_*` | Default `local`. Ejemplo MinIO: `docker-compose.s3-example.yml` (credenciales falsas). |
 | Paquete | `EVIDENCE_PACKAGE_PRIVATE_KEY`, `EVIDENCE_PACKAGE_PUBLIC_KEY`, `EVIDENCE_PACKAGE_SIGNING_ALG=ed25519`, `EVIDENCE_PACKAGE_KEY_VERSION` | Nunca commitear PEM reales. |
 
