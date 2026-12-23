@@ -5,7 +5,7 @@ import path from "node:path";
 
 vi.mock("../src/DAO/models/mongoose/storedFiles.mongoose.js", () => ({
   StoredFilesMongoose: {
-    findOne: vi.fn(() => ({ lean: vi.fn().mockResolvedValue(null) })),
+    findOne: vi.fn(),
     create: vi.fn(),
   },
 }));
@@ -27,9 +27,7 @@ describe("migrateUnitFilesToStorage", () => {
     const procDir = path.join(tmpRoot, "PREMO", "DIV-I", "Procedimientos");
     await fs.mkdir(procDir, { recursive: true });
     await fs.writeFile(path.join(procDir, "demo.pdf"), "%PDF-1.4 demo");
-    StoredFilesMongoose.findOne.mockImplementation(() => ({
-      lean: vi.fn().mockResolvedValue(null),
-    }));
+    StoredFilesMongoose.findOne.mockResolvedValue(null);
     StoredFilesMongoose.create.mockResolvedValue({});
   });
 
@@ -50,12 +48,10 @@ describe("migrateUnitFilesToStorage", () => {
   });
 
   it("es idempotente: omite si migratedFrom ya existe", async () => {
-    StoredFilesMongoose.findOne.mockImplementation(() => ({
-      lean: vi.fn().mockResolvedValue({
-        migratedFrom: "x",
-        storageDriver: "local",
-      }),
-    }));
+    StoredFilesMongoose.findOne.mockResolvedValue({
+      migratedFrom: "x",
+      storageDriver: "local",
+    });
     const totals = await migrateUnitFilesToStorage({
       roots: [tmpRoot],
       apply: true,

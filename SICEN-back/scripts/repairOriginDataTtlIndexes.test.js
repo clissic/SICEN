@@ -4,9 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import {
   assessExpireAtIndex,
-  assertOriginTtlBackupFile,
+  assertOriginTtlBackup,
+  connectForOriginTtlRepair,
   countOriginCollectionDocs,
   EXPECTED_EXPIRE_AT_INDEX,
+  ORIGIN_TTL_COLLECTION_NAMES,
   repairOriginDataTtlIndexes,
 } from "./repairOriginDataTtlIndexes.js";
 
@@ -67,6 +69,20 @@ function createFakeCollection({
   return { collection, state };
 }
 
+async function writeMongodumpDirectory(root, { nestedDb = null, omit = [] } = {}) {
+  const base = nestedDb ? path.join(root, nestedDb) : root;
+  await fs.mkdir(base, { recursive: true });
+  for (const name of ORIGIN_TTL_COLLECTION_NAMES) {
+    if (omit.includes(name)) continue;
+    await fs.writeFile(path.join(base, `${name}.bson`), `${name}-bson`);
+    await fs.writeFile(
+      path.join(base, `${name}.metadata.json`),
+      JSON.stringify({ collectionName: name })
+    );
+  }
+  return base;
+}
+
 describe("assessExpireAtIndex", () => {
   it("detecta índice correcto", () => {
     const result = assessExpireAtIndex({
@@ -99,6 +115,102 @@ describe("assessExpireAtIndex", () => {
   });
 });
 
+describe("connectForOriginTtlRepair", () => {
+  it("desactiva autoIndex y autoCreate antes de conectar", async () => {
+    const callOrder = [];
+    const mongooseApi = {
+      set: vi.fn((key, value) => {
+        callOrder.push(["set", key, value]);
+      }),
+      connect: vi.fn(async (uri, options) => {
+        callOrder.push(["connect", uri, options]);
+      }),
+    };
+
+    await connectForOriginTtlRepair("mongodb://127.0.0.1:27017/test", mongooseApi);
+
+    expect(mongooseApi.set).toHaveBeenCalledWith("autoIndex", false);
+    expect(mongooseApi.set).toHaveBeenCalledWith("autoCreate", false);
+    expect(mongooseApi.connect).toHaveBeenCalledWith(
+      "mongodb://127.0.0.1:27017/test",
+      { autoIndex: false, autoCreate: false }
+    );
+    expect(callOrder[0]).toEqual(["set", "autoIndex", false]);
+    expect(callOrder[1]).toEqual(["set", "autoCreate", false]);
+    expect(callOrder[2][0]).toBe("connect");
+  });
+});
+
+describe("assertOriginTtlBackup", () => {
+  let tmpDir;
+
+  beforeEach(async () => {
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "sicen-origin-ttl-bak-"));
+  });
+
+  afterEach(async () => {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  });
+
+  it("acepta un archive mongodump no vacío", async () => {
+    const archivePath = path.join(tmpDir, "origin.archive");
+    await fs.writeFile(archivePath, "mongodump-archive-bytes");
+    const result = await assertOriginTtlBackup(archivePath);
+    expect(result.kind).toBe("archive");
+    expect(result.path).toBe(path.resolve(archivePath));
+  });
+
+  it("acepta un directorio mongodump con las cuatro colecciones", async () => {
+    const dumpRoot = path.join(tmpDir, "dump");
+    await writeMongodumpDirectory(dumpRoot, { nestedDb: "SIGMU_DB" });
+    const result = await assertOriginTtlBackup(dumpRoot);
+    expect(result.kind).toBe("directory");
+    expect(result.path).toBe(path.resolve(dumpRoot));
+    for (const name of ORIGIN_TTL_COLLECTION_NAMES) {
+      expect(result.collections[name]).toMatch(new RegExp(`${name}\\.bson$`));
+    }
+  });
+
+  it("acepta .bson directamente bajo el directorio indicado", async () => {
+    const dumpRoot = path.join(tmpDir, "flat-dump");
+    await writeMongodumpDirectory(dumpRoot);
+    const result = await assertOriginTtlBackup(dumpRoot);
+    expect(result.kind).toBe("directory");
+    expect(Object.keys(result.collections).sort()).toEqual(
+      [...ORIGIN_TTL_COLLECTION_NAMES].sort()
+    );
+  });
+
+  it("rechaza archive vacío, directorio vacío o incompleto", async () => {
+    await expect(assertOriginTtlBackup("")).rejects.toThrow(
+      /ORIGIN_TTL_BACKUP_FILE/
+    );
+
+    const emptyArchive = path.join(tmpDir, "empty.archive");
+    await fs.writeFile(emptyArchive, "");
+    await expect(assertOriginTtlBackup(emptyArchive)).rejects.toThrow(/vacío/);
+
+    const emptyDir = path.join(tmpDir, "empty-dir");
+    await fs.mkdir(emptyDir);
+    await expect(assertOriginTtlBackup(emptyDir)).rejects.toThrow(
+      /cuatro colecciones|aisrawmessages/
+    );
+
+    const incomplete = path.join(tmpDir, "incomplete");
+    await writeMongodumpDirectory(incomplete, {
+      nestedDb: "SIGMU_DB",
+      omit: ["simulationruns"],
+    });
+    await expect(assertOriginTtlBackup(incomplete)).rejects.toThrow(
+      /simulationruns|aisrawmessages/
+    );
+
+    await expect(
+      assertOriginTtlBackup(path.join(tmpDir, "missing"))
+    ).rejects.toThrow(/no existe/);
+  });
+});
+
 describe("repairOriginDataTtlIndexes", () => {
   let tmpDir;
   let backupFile;
@@ -106,7 +218,7 @@ describe("repairOriginDataTtlIndexes", () => {
 
   beforeEach(async () => {
     tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "sicen-origin-ttl-"));
-    backupFile = path.join(tmpDir, "origin-backup.dump");
+    backupFile = path.join(tmpDir, "origin-backup.archive");
     await fs.writeFile(backupFile, "mongodump-placeholder");
     log = vi.fn();
   });
@@ -115,10 +227,14 @@ describe("repairOriginDataTtlIndexes", () => {
     await fs.rm(tmpDir, { recursive: true, force: true });
   });
 
-  it("dry-run no modifica índices", async () => {
+  it("dry-run no modifica índices ni llama drop/create", async () => {
+    const initialIndexes = [
+      { key: { _id: 1 }, name: "_id_" },
+      { key: { expireAt: 1 }, name: "expireAt_1", v: 2 },
+    ];
     const plain = createFakeCollection({
       name: "aisrawmessages",
-      indexes: [{ key: { expireAt: 1 }, name: "expireAt_1", v: 2 }],
+      indexes: initialIndexes,
       counts: {
         total: 10,
         pinned: 2,
@@ -129,7 +245,9 @@ describe("repairOriginDataTtlIndexes", () => {
 
     const report = await repairOriginDataTtlIndexes({
       apply: false,
-      targets: [{ name: plain.collection.collectionName, collection: plain.collection }],
+      targets: [
+        { name: plain.collection.collectionName, collection: plain.collection },
+      ],
       log,
     });
 
@@ -137,11 +255,13 @@ describe("repairOriginDataTtlIndexes", () => {
     expect(report.applied).toBe(false);
     expect(plain.state.dropCalls).toEqual([]);
     expect(plain.state.createCalls).toEqual([]);
-    expect(report.collections[0].before.assessment.status).toBe("needs_repair");
-    expect(report.collections[0].before.counts.expiredUnpinned).toBe(3);
+    expect(plain.state.indexes).toEqual(initialIndexes);
+    expect(report.collections[0].before.indexesSnapshot).toEqual(initialIndexes);
+    expect(report.collections[0].after.indexesSnapshot).toEqual(initialIndexes);
+    expect(report.collections[0].change.changed).toBe(false);
   });
 
-  it("rechaza apply sin archivo de backup", async () => {
+  it("rechaza apply sin backup válido", async () => {
     const plain = createFakeCollection({
       name: "aisrawmessages",
       indexes: [{ key: { expireAt: 1 }, name: "expireAt_1" }],
@@ -152,18 +272,39 @@ describe("repairOriginDataTtlIndexes", () => {
         apply: true,
         backupFile: "",
         targets: [
-          { name: plain.collection.collectionName, collection: plain.collection },
+          {
+            name: plain.collection.collectionName,
+            collection: plain.collection,
+          },
         ],
         log,
       })
     ).rejects.toThrow(/ORIGIN_TTL_BACKUP_FILE/);
 
-    await expect(
-      assertOriginTtlBackupFile(path.join(tmpDir, "missing.dump"))
-    ).rejects.toThrow(/no existe/);
-
     expect(plain.state.dropCalls).toEqual([]);
     expect(plain.state.createCalls).toEqual([]);
+  });
+
+  it("acepta directorio mongodump al aplicar", async () => {
+    const dumpRoot = path.join(tmpDir, "dump");
+    await writeMongodumpDirectory(dumpRoot, { nestedDb: "SIGMU_DB" });
+    const plain = createFakeCollection({
+      name: "aisrawmessages",
+      indexes: [{ key: { expireAt: 1 }, name: "expireAt_1", v: 2 }],
+    });
+
+    const report = await repairOriginDataTtlIndexes({
+      apply: true,
+      backupFile: dumpRoot,
+      targets: [
+        { name: plain.collection.collectionName, collection: plain.collection },
+      ],
+      log,
+    });
+
+    expect(report.backup.kind).toBe("directory");
+    expect(report.applied).toBe(true);
+    expect(plain.state.createCalls).toHaveLength(1);
   });
 
   it("reemplaza el índice plano por el TTL con filtro parcial", async () => {
@@ -185,6 +326,7 @@ describe("repairOriginDataTtlIndexes", () => {
     });
 
     expect(report.applied).toBe(true);
+    expect(report.backup.kind).toBe("archive");
     expect(plain.state.dropCalls).toEqual(["expireAt_1"]);
     expect(plain.state.createCalls).toHaveLength(1);
     expect(plain.state.createCalls[0]).toEqual({

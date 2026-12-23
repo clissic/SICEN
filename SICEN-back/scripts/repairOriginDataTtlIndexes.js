@@ -3,10 +3,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
 import { resolveMongoUri } from "../src/utils/db-connection.js";
-import { AisRawMessageMongoose } from "../src/DAO/models/mongoose/aisRawMessages.mongoose.js";
-import { AisSignalGapMongoose } from "../src/DAO/models/mongoose/aisSignalGaps.mongoose.js";
-import { ProviderResponseMongoose } from "../src/DAO/models/mongoose/providerResponses.mongoose.js";
-import { SimulationRunMongoose } from "../src/DAO/models/mongoose/simulationRuns.mongoose.js";
 
 export const ORIGIN_TTL_INDEX_NAME = "expireAt_1";
 
@@ -17,11 +13,18 @@ export const EXPECTED_EXPIRE_AT_INDEX = {
   partialFilterExpression: { pinned: false },
 };
 
-export const ORIGIN_TTL_MODELS = [
-  AisRawMessageMongoose,
-  AisSignalGapMongoose,
-  ProviderResponseMongoose,
-  SimulationRunMongoose,
+export const ORIGIN_TTL_COLLECTION_NAMES = [
+  "aisrawmessages",
+  "aissignalgaps",
+  "providerresponses",
+  "simulationruns",
+];
+
+const MODEL_MODULES = [
+  "../src/DAO/models/mongoose/aisRawMessages.mongoose.js",
+  "../src/DAO/models/mongoose/aisSignalGaps.mongoose.js",
+  "../src/DAO/models/mongoose/providerResponses.mongoose.js",
+  "../src/DAO/models/mongoose/simulationRuns.mongoose.js",
 ];
 
 function isPlainObject(value) {
@@ -89,8 +92,7 @@ export function findExpireAtIndexes(indexes) {
   const list = Array.isArray(indexes) ? indexes : [];
   return list.filter(
     (index) =>
-      index &&
-      (sameKey(index.key) || index.name === ORIGIN_TTL_INDEX_NAME)
+      index && (sameKey(index.key) || index.name === ORIGIN_TTL_INDEX_NAME)
   );
 }
 
@@ -115,33 +117,130 @@ export async function countOriginCollectionDocs(collection, now = new Date()) {
   };
 }
 
-export async function assertOriginTtlBackupFile(backupFile) {
-  const filePath = String(backupFile || "").trim();
-  if (!filePath) {
+async function isNonEmptyFile(filePath) {
+  try {
+    const stat = await fs.stat(filePath);
+    return stat.isFile() && stat.size > 0;
+  } catch {
+    return false;
+  }
+}
+
+async function findMongodumpCollectionBsonFiles(backupRoot) {
+  const direct = {};
+  let directComplete = true;
+  for (const name of ORIGIN_TTL_COLLECTION_NAMES) {
+    const candidate = path.join(backupRoot, `${name}.bson`);
+    if (await isNonEmptyFile(candidate)) {
+      direct[name] = candidate;
+    } else {
+      directComplete = false;
+      break;
+    }
+  }
+  if (directComplete) {
+    return direct;
+  }
+
+  let entries = [];
+  try {
+    entries = await fs.readdir(backupRoot, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    const nested = {};
+    let complete = true;
+    for (const name of ORIGIN_TTL_COLLECTION_NAMES) {
+      const candidate = path.join(backupRoot, entry.name, `${name}.bson`);
+      if (await isNonEmptyFile(candidate)) {
+        nested[name] = candidate;
+      } else {
+        complete = false;
+        break;
+      }
+    }
+    if (complete) {
+      return nested;
+    }
+  }
+
+  return null;
+}
+
+export async function assertOriginTtlBackup(backupPath) {
+  const rawPath = String(backupPath || "").trim();
+  if (!rawPath) {
     throw new Error(
-      "ORIGIN_TTL_BACKUP_FILE debe apuntar a un backup existente y no vacío antes de aplicar."
+      "ORIGIN_TTL_BACKUP_FILE debe apuntar a un archive mongodump no vacío o a un directorio con el dump de las cuatro colecciones de origen."
     );
   }
 
   let stat;
   try {
-    stat = await fs.stat(filePath);
+    stat = await fs.stat(rawPath);
   } catch {
     throw new Error(
-      `ORIGIN_TTL_BACKUP_FILE no existe o no es legible: ${filePath}`
+      `ORIGIN_TTL_BACKUP_FILE no existe o no es legible: ${rawPath}`
     );
   }
 
-  if (!stat.isFile() || stat.size <= 0) {
-    throw new Error(
-      `ORIGIN_TTL_BACKUP_FILE debe ser un archivo existente y no vacío: ${filePath}`
-    );
+  const resolved = path.resolve(rawPath);
+
+  if (stat.isFile()) {
+    if (stat.size <= 0) {
+      throw new Error(
+        `ORIGIN_TTL_BACKUP_FILE es un archive vacío: ${resolved}`
+      );
+    }
+    return {
+      kind: "archive",
+      path: resolved,
+    };
   }
 
-  return path.resolve(filePath);
+  if (stat.isDirectory()) {
+    const collections = await findMongodumpCollectionBsonFiles(resolved);
+    if (!collections) {
+      throw new Error(
+        `ORIGIN_TTL_BACKUP_FILE debe ser un directorio mongodump con archivos .bson no vacíos de: ${ORIGIN_TTL_COLLECTION_NAMES.join(", ")}`
+      );
+    }
+    return {
+      kind: "directory",
+      path: resolved,
+      collections,
+    };
+  }
+
+  throw new Error(
+    `ORIGIN_TTL_BACKUP_FILE debe ser un archivo archive o un directorio mongodump: ${resolved}`
+  );
 }
 
-function defaultTargetsFromModels(models = ORIGIN_TTL_MODELS) {
+export async function connectForOriginTtlRepair(
+  uri,
+  mongooseApi = mongoose
+) {
+  mongooseApi.set("autoIndex", false);
+  mongooseApi.set("autoCreate", false);
+  await mongooseApi.connect(uri, {
+    autoIndex: false,
+    autoCreate: false,
+  });
+}
+
+export async function loadOriginTtlTargets() {
+  const modules = await Promise.all(
+    MODEL_MODULES.map((modulePath) => import(modulePath))
+  );
+  const models = modules.map((module) => {
+    const Model = Object.values(module)[0];
+    Model.schema.set("autoIndex", false);
+    return Model;
+  });
   return models.map((Model) => ({
     name: Model.collection.collectionName,
     collection: Model.collection,
@@ -172,6 +271,7 @@ async function inspectTarget(target, now) {
     currentIndex,
     assessment,
     counts,
+    indexesSnapshot: indexes.map((index) => ({ ...index })),
   };
 }
 
@@ -208,16 +308,16 @@ export async function repairOriginDataTtlIndexes({
   now = new Date(),
   log = console.log,
 } = {}) {
-  const activeTargets = targets || defaultTargetsFromModels();
+  const activeTargets = targets || (await loadOriginTtlTargets());
   const report = {
     dryRun: !apply,
     applied: false,
-    backupFile: null,
+    backup: null,
     collections: [],
   };
 
   if (apply) {
-    report.backupFile = await assertOriginTtlBackupFile(backupFile);
+    report.backup = await assertOriginTtlBackup(backupFile);
   }
 
   for (const target of activeTargets) {
@@ -273,7 +373,7 @@ async function main() {
     );
   }
 
-  await mongoose.connect(uri);
+  await connectForOriginTtlRepair(uri);
   try {
     const report = await repairOriginDataTtlIndexes();
     console.log(
@@ -281,7 +381,7 @@ async function main() {
         {
           dryRun: report.dryRun,
           applied: report.applied,
-          backupFile: report.backupFile,
+          backup: report.backup,
           collections: report.collections.map((entry) => ({
             collection: entry.collection,
             assessment: entry.before.assessment,
@@ -296,7 +396,7 @@ async function main() {
               : {}),
           })),
           hint: report.dryRun
-            ? "Dry-run. Para aplicar: tomá un mongodump verificado de las cuatro colecciones, definí ORIGIN_TTL_BACKUP_FILE=/ruta/al/backup y ORIGIN_TTL_INDEX_APPLY=true npm run repair:origin-ttl-indexes"
+            ? "Dry-run. Para aplicar: mongodump verificado (archive o directorio con las cuatro colecciones), ORIGIN_TTL_BACKUP_FILE=/ruta/al/backup ORIGIN_TTL_INDEX_APPLY=true npm run repair:origin-ttl-indexes"
             : "Índices revisados. El monitor TTL de MongoDB borra documentos expirados no fijados; este script no elimina documentos.",
         },
         null,
