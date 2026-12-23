@@ -28,7 +28,17 @@ Doc de producto: `docs/dominio-maritimo-y-evidencia-digital.md`
 | Providers | `PROVIDER_RESPONSE_TTL_DAYS` | **30** | Menos frecuente; útil para rehacer capas del mapa. |
 | Simulaciones | `SIMULATION_RUN_TTL_DAYS` | **90** | Pocas corridas; conviene guardar el resultado más tiempo. |
 
-TTL Mongo con `expireAt` + índice parcial `pinned: false`. Fijar (`POST /pin`) pone `pinned: true` y saca `expireAt`; queda en la cadena de custodia (`originPin` / `pin`).
+TTL Mongo con `expireAt` + índice parcial `pinned: false`. Fijar (`POST /pin`) pone `pinned: true` y saca `expireAt`; queda en la cadena de custodia (`originPin` / `pin`). Unpin recalcula `expireAt` desde la fecha original del registro (`receivedAt` / `gapEndedAt` / `completedAt`), así un registro viejo puede expirar pronto.
+
+Si el índice `expireAt_1` existe como índice plano (sin `expireAfterSeconds` ni filtro parcial), Mongo no borra nada. Repararlo con el script de mantenimiento (nunca en el arranque del server):
+
+```bash
+cd SICEN-back
+npm run repair:origin-ttl-indexes
+ORIGIN_TTL_BACKUP_FILE=/ruta/backup.dump ORIGIN_TTL_INDEX_APPLY=true npm run repair:origin-ttl-indexes
+```
+
+El dry-run es el default; apply exige backup no vacío. El script no elimina documentos: lo hace el monitor TTL de Mongo. Procedimiento completo en `docs/dominio-maritimo-y-evidencia-digital.md`.
 
 ## Reglas
 

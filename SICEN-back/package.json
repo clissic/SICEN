@@ -17,7 +17,8 @@
     "verify:custody": "node ./scripts/verifyCustodyChain.js",
     "verify:evidence-package": "node ./scripts/verifyEvidencePackage.js",
     "migrate:storage-s3": "node ./scripts/migrateLocalToS3.js",
-    "migrate:unit-files": "node ./scripts/migrateUnitFilesToStorage.js"
+    "migrate:unit-files": "node ./scripts/migrateUnitFilesToStorage.js",
+    "repair:origin-ttl-indexes": "node ./scripts/repairOriginDataTtlIndexes.js"
   },
   "repository": {
     "type": "git",
