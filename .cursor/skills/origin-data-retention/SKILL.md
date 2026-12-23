@@ -38,7 +38,7 @@ npm run repair:origin-ttl-indexes
 ORIGIN_TTL_BACKUP_FILE=/ruta/al/archive-o-directorio ORIGIN_TTL_INDEX_APPLY=true npm run repair:origin-ttl-indexes
 ```
 
-El dry-run es el default y conecta con `autoIndex`/`autoCreate` en false (no crea colecciones ni índices). Apply exige `ORIGIN_TTL_BACKUP_FILE`: archive `mongodump --archive` no vacío, o directorio con `.bson` de las cuatro colecciones. El script no elimina documentos: lo hace el monitor TTL de Mongo. Procedimiento completo en `docs/dominio-maritimo-y-evidencia-digital.md`.
+El dry-run es el default y conecta con `autoIndex`/`autoCreate` en false (no crea colecciones ni índices). Apply exige `ORIGIN_TTL_BACKUP_FILE`: archive `mongodump --archive` no vacío, o directorio con `.bson` de las cuatro colecciones (una colección vacía deja `.bson` de 0 bytes + `.metadata.json`; eso cuenta como backup válido). El script no elimina documentos: lo hace el monitor TTL de Mongo. Procedimiento completo en `docs/dominio-maritimo-y-evidencia-digital.md`.
 
 ## Reglas
 

@@ -126,12 +126,33 @@ async function isNonEmptyFile(filePath) {
   }
 }
 
+async function isExistingFile(filePath) {
+  try {
+    const stat = await fs.stat(filePath);
+    return stat.isFile();
+  } catch {
+    return false;
+  }
+}
+
+async function isValidMongodumpCollectionBson(bsonPath) {
+  if (!(await isExistingFile(bsonPath))) {
+    return false;
+  }
+  const stat = await fs.stat(bsonPath);
+  if (stat.size > 0) {
+    return true;
+  }
+  const metadataPath = bsonPath.replace(/\.bson$/i, ".metadata.json");
+  return isNonEmptyFile(metadataPath);
+}
+
 async function findMongodumpCollectionBsonFiles(backupRoot) {
   const direct = {};
   let directComplete = true;
   for (const name of ORIGIN_TTL_COLLECTION_NAMES) {
     const candidate = path.join(backupRoot, `${name}.bson`);
-    if (await isNonEmptyFile(candidate)) {
+    if (await isValidMongodumpCollectionBson(candidate)) {
       direct[name] = candidate;
     } else {
       directComplete = false;
@@ -155,7 +176,7 @@ async function findMongodumpCollectionBsonFiles(backupRoot) {
     let complete = true;
     for (const name of ORIGIN_TTL_COLLECTION_NAMES) {
       const candidate = path.join(backupRoot, entry.name, `${name}.bson`);
-      if (await isNonEmptyFile(candidate)) {
+      if (await isValidMongodumpCollectionBson(candidate)) {
         nested[name] = candidate;
       } else {
         complete = false;
@@ -205,7 +226,7 @@ export async function assertOriginTtlBackup(backupPath) {
     const collections = await findMongodumpCollectionBsonFiles(resolved);
     if (!collections) {
       throw new Error(
-        `ORIGIN_TTL_BACKUP_FILE debe ser un directorio mongodump con archivos .bson no vacíos de: ${ORIGIN_TTL_COLLECTION_NAMES.join(", ")}`
+        `ORIGIN_TTL_BACKUP_FILE debe ser un directorio mongodump con .bson de: ${ORIGIN_TTL_COLLECTION_NAMES.join(", ")} (colección vacía: .bson de 0 bytes con su .metadata.json)`
       );
     }
     return {

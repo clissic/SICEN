@@ -69,15 +69,23 @@ function createFakeCollection({
   return { collection, state };
 }
 
-async function writeMongodumpDirectory(root, { nestedDb = null, omit = [] } = {}) {
+async function writeMongodumpDirectory(
+  root,
+  { nestedDb = null, omit = [], emptyCollections = [] } = {}
+) {
   const base = nestedDb ? path.join(root, nestedDb) : root;
   await fs.mkdir(base, { recursive: true });
   for (const name of ORIGIN_TTL_COLLECTION_NAMES) {
     if (omit.includes(name)) continue;
-    await fs.writeFile(path.join(base, `${name}.bson`), `${name}-bson`);
+    const bsonPath = path.join(base, `${name}.bson`);
+    if (emptyCollections.includes(name)) {
+      await fs.writeFile(bsonPath, "");
+    } else {
+      await fs.writeFile(bsonPath, `${name}-bson`);
+    }
     await fs.writeFile(
       path.join(base, `${name}.metadata.json`),
-      JSON.stringify({ collectionName: name })
+      JSON.stringify({ collectionName: name, type: "collection" })
     );
   }
   return base;
@@ -181,6 +189,30 @@ describe("assertOriginTtlBackup", () => {
     );
   });
 
+  it("acepta colección vacía con .bson de 0 bytes y su .metadata.json", async () => {
+    const dumpRoot = path.join(tmpDir, "dump-empty-sim");
+    await writeMongodumpDirectory(dumpRoot, {
+      nestedDb: "SIGMU_DB",
+      emptyCollections: ["simulationruns"],
+    });
+    const bsonPath = path.join(
+      dumpRoot,
+      "SIGMU_DB",
+      "simulationruns.bson"
+    );
+    const metaPath = path.join(
+      dumpRoot,
+      "SIGMU_DB",
+      "simulationruns.metadata.json"
+    );
+    expect((await fs.stat(bsonPath)).size).toBe(0);
+    expect((await fs.stat(metaPath)).size).toBeGreaterThan(0);
+
+    const result = await assertOriginTtlBackup(dumpRoot);
+    expect(result.kind).toBe("directory");
+    expect(result.collections.simulationruns).toBe(path.resolve(bsonPath));
+  });
+
   it("rechaza archive vacío, directorio vacío o incompleto", async () => {
     await expect(assertOriginTtlBackup("")).rejects.toThrow(
       /ORIGIN_TTL_BACKUP_FILE/
@@ -203,6 +235,18 @@ describe("assertOriginTtlBackup", () => {
     });
     await expect(assertOriginTtlBackup(incomplete)).rejects.toThrow(
       /simulationruns|aisrawmessages/
+    );
+
+    const zeroWithoutMeta = path.join(tmpDir, "zero-no-meta");
+    await writeMongodumpDirectory(zeroWithoutMeta, {
+      nestedDb: "SIGMU_DB",
+      emptyCollections: ["simulationruns"],
+    });
+    await fs.rm(
+      path.join(zeroWithoutMeta, "SIGMU_DB", "simulationruns.metadata.json")
+    );
+    await expect(assertOriginTtlBackup(zeroWithoutMeta)).rejects.toThrow(
+      /simulationruns|aisrawmessages|\.bson/
     );
 
     await expect(
