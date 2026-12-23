@@ -192,7 +192,7 @@ Los schemas definen un índice TTL sobre `{ expireAt: 1 }` con `expireAfterSecon
 
 Procedimiento operativo (solo las cuatro colecciones de origen; no corre al arrancar el server). El dry-run conecta con `autoIndex` y `autoCreate` desactivados: no crea colecciones ni construye el índice TTL.
 
-1. **Backup verificado** de `aisrawmessages`, `aissignalgaps`, `providerresponses` y `simulationruns`. Elegí **una** forma; comprobá tamaños > 0 **antes** del apply. Conservar el backup. `ORIGIN_TTL_BACKUP_FILE` acepta archive o directorio.
+1. **Backup verificado** de `aisrawmessages`, `aissignalgaps`, `providerresponses` y `simulationruns`. Elegí **una** forma; comprobá el backup **antes** del apply. Conservar el backup. `ORIGIN_TTL_BACKUP_FILE` acepta archive o directorio.
 
 **Opción A — directorio** (recomendado para volcar solo las cuatro colecciones; `mongodump` acepta una `--collection` por corrida y escribe bajo `--out/<db>/`):
 
@@ -205,8 +205,11 @@ done
 ls -la "$OUT/SIGMU_DB"/aisrawmessages.bson \
   "$OUT/SIGMU_DB"/aissignalgaps.bson \
   "$OUT/SIGMU_DB"/providerresponses.bson \
-  "$OUT/SIGMU_DB"/simulationruns.bson
+  "$OUT/SIGMU_DB"/simulationruns.bson \
+  "$OUT/SIGMU_DB"/*.metadata.json
 ```
+
+Una colección **vacía** (p. ej. `simulationruns` en la demo) aparece como `simulationruns.bson` de **0 bytes** más `simulationruns.metadata.json`. Eso es un dump válido: el script lo acepta. Falta el `.bson` o un `.bson` de 0 bytes **sin** su `.metadata.json` → se rechaza.
 
 **Opción B — archive** (archivo único no vacío vía `mongodump --archive`). Un archive suele ser de toda la DB (o de una sola colección por archivo); el script solo comprueba que el path exista, sea archivo y no esté vacío:
 
@@ -223,7 +226,7 @@ cd SICEN-back
 npm run repair:origin-ttl-indexes
 ```
 
-3. **Apply** solo con `ORIGIN_TTL_BACKUP_FILE` apuntando al backup **ya verificado** (archive no vacío **o** directorio con los cuatro `.bson` no vacíos). Sin eso el script se niega a aplicar:
+3. **Apply** solo con `ORIGIN_TTL_BACKUP_FILE` apuntando al backup **ya verificado** (archive no vacío **o** directorio con los cuatro `.bson` presentes; colección vacía = `.bson` 0 bytes + `.metadata.json`). Sin eso el script se niega a aplicar:
 
 ```bash
 cd SICEN-back
